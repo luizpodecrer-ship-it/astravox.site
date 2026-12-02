@@ -150,6 +150,18 @@ export class Constelacao {
     }
   }
 
+  /** Onda que sai do centro, como uma mensagem chegando. */
+  pulso(forca = 0.03) {
+    if (this.parado) return;
+    for (let i = 0; i < this.n; i++) {
+      const x = this.pos[i * 3], y = this.pos[i * 3 + 1], d = Math.hypot(x, y) || 1;
+      if (this.alvo[i * 5 + 3] < 0.4) continue; // a poeira não pulsa
+      const f = forca * (0.6 + 0.4 * Math.min(1, d));
+      this.vel[i * 3] += (x / d) * f; this.vel[i * 3 + 1] += (y / d) * f;
+      this.vel[i * 3 + 2] += (this.seed[i] - 0.5) * f;
+    }
+  }
+
   /** Embaralha pontos da forma e completa com poeira até n partículas. */
   private distribuir(src: Float32Array) {
     const n = this.n, m = Math.min(src.length / 5, n);

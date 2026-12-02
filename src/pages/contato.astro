@@ -1,11 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import '../styles/conceito.css';
 import { SITE, SERVICES, whatsappLink, hasWhatsapp } from '../data/site';
 const schema = [{ '@type': 'ContactPage', name: 'Contato — Astravox', url: `${SITE.url}/contato/` }];
 ---
 <Base title="Contato | Astravox — Vamos Criar Seu Projeto" description={`Fale com a Astravox e comece seu projeto de site, app, SaaS ou projeto com IA. ${SITE.responseTime}.`} schema={schema} headerVariant="light" breadcrumb={[{ name: 'Contato', path: '/contato/' }]}>
-  <section class="page-hero" style="padding-bottom:40px">
+  <section class="page-hero contato-hero" style="padding-bottom:40px">
+    <canvas class="cx-canvas" id="cx-contato" aria-hidden="true"></canvas>
     <div class="wrap">
       <ol class="breadcrumb" role="list"><li><a href="/">Início</a></li><li>Contato</li></ol>
       <span class="tag">Contato</span>
@@ -43,3 +45,43 @@ const schema = [{ '@type': 'ContactPage', name: 'Contato — Astravox', url: `${
     </div>
   </section>
 </Base>
+
+<style>
+  .contato-hero { position: relative; isolation: isolate; overflow: hidden; min-height: min(86svh, 760px); display: flex; align-items: center; cursor: crosshair; }
+  .contato-hero .cx-canvas { z-index: -1; }
+  .contato-hero .wrap { pointer-events: none; }
+  .contato-hero .wrap > * { pointer-events: auto; }
+  .contato-hero h1 { font-size: clamp(44px, 5.4vw, 84px); }
+  .contato-hero .lead { max-width: 480px; }
+  @media (max-width: 899px) { .contato-hero { align-items: flex-end; padding-top: 44svh; min-height: 0; } }
+  @media (pointer: coarse) { .contato-hero { cursor: auto; } }
+</style>
+
+<script>
+  import { Constelacao } from '../scripts/constelacao/motor';
+  import { FORMAS } from '../scripts/constelacao/formas';
+  const cv = document.getElementById('cx-contato') as HTMLCanvasElement | null;
+  if (cv) {
+    const iniciar = () => {
+      const movel = window.matchMedia('(max-width: 760px)').matches;
+      const c = new Constelacao(cv, {
+        quantidade: movel ? 2600 : 6500,
+        formas: FORMAS,
+        inicial: 'arroba',
+        interativo: true,
+        entrada: true,
+        layout: (w, h) => (w < 900
+          ? { cx: w * 0.62, cy: h * 0.25, escala: Math.min(w * 0.3, h * 0.16) }
+          : { cx: w * 0.75, cy: h * 0.5, escala: Math.min(h * 0.33, w * 0.17) }),
+      });
+      // a @ "recebe mensagens": um pulso a cada poucos segundos
+      setInterval(() => { if (!document.hidden) c.pulso(0.035); }, 3200);
+      cv.parentElement!.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('a,button')) return;
+        c.explodir();
+      });
+    };
+    // espera a fonte do site para desenhar a @ com ela
+    (document.fonts?.load('500 100px "Geist Variable"') ?? Promise.resolve()).catch(() => {}).finally(iniciar);
+  }
+</script>

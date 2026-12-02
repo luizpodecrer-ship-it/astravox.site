@@ -200,7 +200,39 @@ function orbita(n: number) {
   return fim(o);
 }
 
+/* ---------- Arroba (página de contato) ---------- */
+function arroba(n: number) {
+  ri = 600;
+  const S = 600;
+  const cv = document.createElement('canvas');
+  cv.width = S; cv.height = S;
+  const ctx = cv.getContext('2d')!;
+  ctx.font = `500 ${S * 0.92}px "Geist Variable", ui-sans-serif, system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('@', S / 2, S * 0.47);
+  const img = ctx.getImageData(0, 0, S, S).data;
+  // limites reais do desenho, para centralizar
+  let x0 = S, y0 = S, x1 = 0, y1 = 0, area = 0;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (img[(y * S + x) * 4 + 3] > 128) {
+    area++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, k = 2 / Math.max(x1 - x0, y1 - y0, 1);
+  const passo = Math.max(1, Math.sqrt(area / (n * 0.72)));
+  const o: P = [];
+  for (let y = y0; y <= y1; y += passo) for (let x = x0; x <= x1; x += passo) {
+    if (img[(Math.floor(y) * S + Math.floor(x)) * 4 + 3] <= 128) continue;
+    const nx = (x - cx) * k, ny = (y - cy) * k, r = Math.hypot(nx, ny);
+    // o "a" do meio em lima, o anel em branco com um trecho lima
+    const ang = Math.atan2(ny, nx);
+    const lima = r < 0.5 || (ang > 0.2 && ang < 1.1) ? 1 : 0;
+    ponto(o, nx, ny, (rnd() - 0.5) * 0.06, lima ? 0.95 : 0.8, lima);
+  }
+  return fim(o);
+}
+
 export const FORMAS: Record<string, Forma> = {
+  arroba: { pontos: arroba, balanco: 0.35 },
   simbolo: { pontos: simbolo, balanco: 0.18 },
   sites: { pontos: sites, rotX: 0.12, rotY: -0.22, balanco: 0.08 },
   sistemas: { pontos: sistemas, rotX: 0.12, rotY: 0.22, balanco: 0.08 },
