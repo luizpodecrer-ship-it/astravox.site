@@ -53,9 +53,12 @@
   .fs-link { font-size: clamp(44px, 12vw, 72px); }
 }
 
-/* Cabeçalho enquanto o menu está aberto: tinta sobre lima */
-.menu-open .header .nav { color: var(--ink) !important; background: transparent !important; border-color: transparent !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; max-width: var(--wrap); }
-.menu-open .header .logo path { fill: currentColor; transition: fill .3s .4s; }
+/* Cabeçalho enquanto o menu está aberto: nada muda de tamanho nem de lugar.
+   No topo da página o logo e o X ficam pretos sobre o lima; com a página rolada
+   a cápsula escura continua igual por cima da cortina. */
+.menu-open .header:not(.is-scrolled) .nav { color: var(--ink); }
+.menu-open .header:not(.is-scrolled) .logo path { fill: currentColor; }
+.header .logo path { transition: fill .3s .4s; }
 .menu-open .nav__links, .menu-open .nav__progress, .menu-open .nav__cta-desktop { opacity: 0; pointer-events: none; }
 .nav__links, .nav__cta-desktop { transition: opacity .3s; }
 
@@ -76,3 +79,8 @@
 
 /* Cabeçalho só com logo e o botão do menu */
 .header.is-scrolled .nav, .header--solid .nav { max-width: 420px; }
+
+/* Com o menu aberto a barra de rolagem some: compensa para nada se mexer */
+body.menu-open { padding-right: var(--barra, 0px); }
+body.menu-open .header { padding-right: calc(14px + var(--barra, 0px)); }
+body.menu-open .wa-float { right: calc(16px + var(--barra, 0px)); }

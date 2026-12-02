@@ -26,11 +26,14 @@ const focaveis = () => [menuBtn, ...(menu?.querySelectorAll<HTMLElement>('a[href
 function setMenu(open: boolean) {
   if (!menu || open === document.body.classList.contains('menu-open')) return;
   window.clearTimeout(fechando);
-  document.body.classList.toggle('menu-open', open);
   menuBtn?.setAttribute('aria-expanded', String(open));
   menuBtn?.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
   menu.inert = !open;
+  // trava a rolagem sem o site "pular": compensa a largura da barra de rolagem que some
+  const barra = open ? window.innerWidth - document.documentElement.clientWidth : 0;
+  document.documentElement.style.setProperty('--barra', `${barra}px`);
   document.body.style.overflow = open ? 'hidden' : '';
+  document.body.classList.toggle('menu-open', open);
   if (open) {
     menu.classList.remove('is-closing');
     void menu.offsetWidth; // garante que a cortina parte de baixo
