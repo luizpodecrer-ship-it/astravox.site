@@ -10,7 +10,9 @@ const nomeSeg = (id: string) => SEGMENTOS.find((s) => s.id === id)!.nome;
 const conta = (id: string) => PROJETOS.filter((p) => p.segs.includes(id)).length;
 ---
 <Base title="Projetos | Astravox" description="Projetos de sites, sistemas, aplicativos, portais e IA desenvolvidos pela Astravox." headerVariant="light" noindex={vazio} breadcrumb={[{ name: 'Projetos', path: '/projetos/' }]}>
-  <section class="page-hero" style="padding-bottom:40px">
+  <section class:list={['page-hero', !vazio && 'hero-cx']} style="padding-bottom:40px">
+    {!vazio && <canvas class="cx-canvas" id="cx-projetos" data-segs={JSON.stringify(PROJETOS.map((p) => p.segs))} aria-hidden="true"></canvas>}
+    {!vazio && <span class="hero-cx__rotulo" id="cx-projetos-rotulo" aria-hidden="true">{PROJETOS.length} projetos no ar</span>}
     <div class="wrap">
       <ol class="breadcrumb" role="list"><li><a href="/">Início</a></li><li>Projetos</li></ol>
       <span class="tag">Projetos</span>
@@ -106,6 +108,31 @@ const conta = (id: string) => PROJETOS.filter((p) => p.segs.includes(id)).length
   const chips = document.querySelectorAll<HTMLButtonElement>('.pj-chip');
   const cards = document.querySelectorAll<HTMLElement>('.pj-card');
   const empty = document.getElementById('pj-empty');
+  // Carrossel 3D: uma janela de partículas por projeto; o filtro acende as do segmento
+  import { Constelacao } from '../scripts/constelacao/motor';
+  import { galeria } from '../scripts/constelacao/formas';
+  const cv = document.getElementById('cx-projetos') as HTMLCanvasElement | null;
+  const rotulo = document.getElementById('cx-projetos-rotulo');
+  let carrossel: Constelacao | null = null;
+  if (cv) {
+    const segs: string[][] = JSON.parse(cv.dataset.segs ?? '[]');
+    const nomes = Object.fromEntries([...document.querySelectorAll<HTMLButtonElement>('.pj-chip')].map((c) => [c.dataset.seg!, c.textContent!.replace(/\d+\s*$/, '').trim().toLowerCase()]));
+    const formas = Object.fromEntries(['todos', ...new Set(segs.flat())].map((f) => [f, galeria(segs, f)]));
+    const movel = window.matchMedia('(max-width: 760px)').matches;
+    carrossel = new Constelacao(cv, {
+      quantidade: movel ? 2800 : 6500,
+      formas,
+      inicial: 'todos',
+      interativo: true,
+      entrada: true,
+      poeira: 0.16,
+      layout: (w, h) => (w < 900
+        ? { cx: w * 0.5, cy: h * 0.22, escala: Math.min(w * 0.26, h * 0.13) }
+        : { cx: w * 0.73, cy: h * 0.5, escala: Math.min(h * 0.34, w * 0.17) }),
+    });
+    (carrossel as any).nomesFiltro = nomes;
+    cv.parentElement!.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('a,button')) carrossel!.explodir(); });
+  }
   function filtrar(seg: string, atualizarUrl = true) {
     let visiveis = 0;
     chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.seg === seg)));
@@ -116,6 +143,8 @@ const conta = (id: string) => PROJETOS.filter((p) => p.segs.includes(id)).length
       if (mostra) { c.classList.toggle('pj-card--destaque', visiveis === 0 && seg === 'todos'); visiveis++; }
     });
     if (empty) empty.hidden = visiveis > 0;
+    carrossel?.morph(seg);
+    if (rotulo) rotulo.textContent = seg === 'todos' ? `${visiveis} projetos no ar` : `${visiveis} ${visiveis === 1 ? 'projeto' : 'projetos'} · ${(carrossel as any)?.nomesFiltro?.[seg] ?? seg}`;
     if (atualizarUrl) history.replaceState(null, '', seg === 'todos' ? location.pathname : `#${seg}`);
   }
   chips.forEach((c) => c.addEventListener('click', () => filtrar(c.dataset.seg!)));

@@ -320,3 +320,37 @@ export const FORMAS: Record<string, Forma> = {
   ia: { pontos: ia, rotX: 0.2, giro: 0.18 },
   orbita: { pontos: orbita, rotX: 0.36, giro: 0.12 },
 };
+
+/* ---------- Galeria (página de Projetos): uma janela por projeto, em carrossel 3D ----------
+   `segs` traz os segmentos de cada projeto; as janelas do segmento `filtro` acendem em lima.
+   Todas as variações têm os mesmos pontos na mesma ordem, então trocar o filtro só muda a cor. */
+export function galeria(segs: string[][], filtro = 'todos'): Forma {
+  const pontos = () => {
+    ri = 800;
+    const o: P = [];
+    const q = Math.max(segs.length, 1), R = 1.05, W = 0.7, H = 0.48, s = 0.024;
+    segs.forEach((sg, j) => {
+      const ativo = filtro === 'todos' || sg.includes(filtro);
+      const a = ativo ? 1 : 0.3, c = ativo && filtro !== 'todos' ? 1 : 0;
+      const loc: P = [];
+      // janela no plano local (x para a direita, y para baixo), centrada
+      contorno(loc, -W / 2, -H / 2, W, H, s, 0.95 * a, c, 0, 0.04);
+      linha(loc, -W / 2, -H / 2 + 0.08, W / 2, -H / 2 + 0.08, s, 0.6 * a, c);
+      [0, 1, 2].forEach((i) => disco(loc, -W / 2 + 0.05 + i * 0.04, -H / 2 + 0.04, 0.011, 0.011, a, i === 0 ? 1 : c));
+      cheio(loc, -W / 2 + 0.06, -H / 2 + 0.15, 0.34, 0.035, 0.02, a, c);
+      cheio(loc, -W / 2 + 0.06, -H / 2 + 0.22, 0.24, 0.02, 0.02, 0.55 * a, 0);
+      cheio(loc, -W / 2 + 0.06, -H / 2 + 0.29, 0.13, 0.04, 0.02, a, 1); // botão lima
+      cheio(loc, W / 2 - 0.3, -H / 2 + 0.14, 0.24, 0.26, 0.032, 0.45 * a, c);
+      // gira a janela para ficar de frente para fora do anel
+      const ang = (j / q) * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang);
+      for (let i = 0; i < loc.length; i += 5) {
+        const x = loc[i], y = loc[i + 1];
+        o.push(Math.sin(ang) * R + ca * x, y, Math.cos(ang) * R - sa * x, loc[i + 3], loc[i + 4]);
+      }
+    });
+    // anel de órbita ligando as janelas
+    for (let i = 0; i < 260; i++) { const t = (i / 260) * Math.PI * 2; ponto(o, Math.sin(t) * R * 1.02, 0.34, Math.cos(t) * R * 1.02, 0.28, 0); }
+    return fim(o);
+  };
+  return { pontos, rotX: 0.34, giro: 0.16 };
+}
