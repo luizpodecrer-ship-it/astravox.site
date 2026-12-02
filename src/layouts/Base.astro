@@ -21,9 +21,11 @@ interface Props {
   breadcrumb?: { name: string; path: string }[];
   headerVariant?: 'dark' | 'light';
   noindex?: boolean;
+  /** Classe no <html> (ex.: 'noite' para o tema escuro da página inicial) */
+  tema?: string;
 }
 
-const { title, description, image = '/og/astravox-og.png', schema = [], breadcrumb, headerVariant = 'dark', noindex = false } = Astro.props;
+const { title, description, image = '/og/astravox-og.png', schema = [], breadcrumb, headerVariant = 'dark', noindex = false, tema } = Astro.props;
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
 const ogImage = new URL(image, SITE.url).href;
 const orgId = `${SITE.url}/#org`;
@@ -87,7 +89,7 @@ graph.push(...schema);
 const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
 ---
 <!doctype html>
-<html lang={SITE.lang}>
+<html lang={SITE.lang} class={tema}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -96,7 +98,7 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': grap
     <link rel="canonical" href={canonical} />
     <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
     <meta name="theme-color" content="#0b0b10" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content={tema === 'noite' ? 'dark' : 'light'} />
     <meta name="format-detection" content="telephone=no" />
     <meta name="author" content={SITE.name} />
     {SITE.googleSiteVerification && <meta name="google-site-verification" content={SITE.googleSiteVerification} />}

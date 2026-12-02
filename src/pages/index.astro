@@ -1,26 +1,26 @@
 ---
 import Base from '../layouts/Base.astro';
-import Orbit from '../components/Orbit.astro';
 import Icon from '../components/Icon.astro';
-import Logo from '../components/Logo.astro';
-import Mock from '../components/Mock.astro';
-import FAQ from '../components/FAQ.astro';
-import CTA from '../components/CTA.astro';
-import { SITE, STATS, SERVICES, INDUSTRIES, CASES, PROCESS, TESTIMONIALS, FAQ as FAQS, whatsappLink, hasWhatsapp } from '../data/site';
+import { SITE, SERVICES, PROCESS, FAQ as FAQS, whatsappLink, hasWhatsapp } from '../data/site';
+import { PROJETOS, SEGMENTOS } from '../data/projetos';
+import '../styles/conceito.css';
 
 const title = 'Astravox | Agência de Criação de Sites, Apps e IA';
 const description = 'A Astravox cria sites, aplicativos, plataformas SaaS e soluções com inteligência artificial para empresas que querem crescer. Fale com a gente.';
 
-const svcKinds = ['site', 'phone', 'dash', 'chat', 'ux', 'brand'] as const;
-const svcHues = [72, 150, 190, 85, 120, 170];
-const caseKinds = ['phone', 'chat', 'dash', 'site'] as const;
-const indIcons = ['rocket', 'heart', 'chart', 'bag'];
+const palavras = ['sites', 'sistemas', 'aplicativos', 'portais', 'IA'];
+const svc = (slug: string) => SERVICES.find((s) => s.slug === slug)!;
+const capitulos = [
+  { forma: 'sites', rotulo: 'Sites', titulo: 'Presença que o Google encontra.', texto: 'Sites institucionais e landing pages que carregam rápido, explicam o que você vende em poucas linhas e já nascem com SEO técnico.', href: `/servicos/${svc('criacao-de-sites').slug}/`, link: 'Criação de sites' },
+  { forma: 'sistemas', rotulo: 'Sistemas', titulo: 'Sua operação em um só painel.', texto: 'Sistemas web, dashboards e plataformas SaaS sob medida: vendas, metas, agenda e financeiro que sua equipe entende em minutos.', href: `/servicos/${svc('plataformas-saas-e-dashboards').slug}/`, link: 'SaaS e dashboards' },
+  { forma: 'apps', rotulo: 'Aplicativos', titulo: 'O seu serviço no bolso do cliente.', texto: 'Aplicativos iOS e Android do fluxo inicial às telas prontas para a loja, com uma base de código que sua equipe consegue manter.', href: `/servicos/${svc('desenvolvimento-de-aplicativos').slug}/`, link: 'Apps mobile' },
+  { forma: 'ia', rotulo: 'Inteligência artificial', titulo: 'Inteligência que trabalha por você.', texto: 'Assistentes, automações e IA aplicada ao seu processo, conectada aos dados e às ferramentas que você já usa.', href: `/servicos/${svc('solucoes-com-inteligencia-artificial').slug}/`, link: 'Soluções com IA' },
+];
+const segNome = (id: string) => SEGMENTOS.find((s) => s.id === id)?.nome ?? id;
+const manifesto = 'Cada projeto começa como um ponto solto: uma ideia, um processo, uma vontade de crescer. Nosso trabalho é ligar esses pontos até virarem um produto claro, rápido e fácil de usar.';
 
 const schema = [
-  {
-    '@type': 'FAQPage',
-    mainEntity: FAQS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
-  },
+  { '@type': 'FAQPage', mainEntity: FAQS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
   {
     '@type': 'ItemList',
     name: 'Serviços da Astravox',
@@ -30,225 +30,268 @@ const schema = [
     })),
   },
 ];
+const contato = hasWhatsapp() ? { href: whatsappLink(), target: '_blank', rel: 'noopener' } : { href: '/contato/' };
 ---
-<Base title={title} description={description} schema={schema}>
-  <!-- HERO -->
-  <div class="hero-shell">
-    <section class="hero" aria-labelledby="hero-title">
-      <Orbit />
-      <div class="hero__top">
-        <span class="tag tag--dark">Agência digital de produtos & IA</span>
-        <h1 id="hero-title" class="display" data-split>Sites, apps e IA<br />que fazem sua<br /><span class="grad">empresa crescer.</span></h1>
-        <p class="hero__sub" data-reveal style="--d:.35s">Transformamos ideias complexas em produtos digitais claros, rápidos e fáceis de usar — do design ao código.</p>
+<Base title={title} description={description} schema={schema} tema="noite">
+  <!-- 1. TOPO: o símbolo feito de partículas -->
+  <section class="cx-hero" aria-labelledby="hero-title">
+    <canvas class="cx-canvas" id="cx-hero" aria-hidden="true"></canvas>
+    <div class="cx-hero__in wrap">
+      <span class="tag tag--dark cx-in" style="--d:.1s">Agência digital · Cuiabá · MT</span>
+      <h1 id="hero-title" class="cx-h1 cx-in" style="--d:.2s">
+        Criamos <span class="cx-rot" data-rot={palavras.join('|')} aria-hidden="true"></span><span class="cx-rot-txt">sites, sistemas, aplicativos, portais e soluções com IA</span><br />
+        que fazem sua<br />empresa crescer.
+      </h1>
+      <p class="cx-lead cx-in" style="--d:.35s">Do primeiro traço ao produto no ar: estratégia, design e código para empresas que querem crescer.</p>
+      <div class="cx-ctas cx-in" style="--d:.5s">
+        <a class="btn btn--accent" {...contato}>Iniciar um projeto <Icon name="arrow" class="arrow" /></a>
+        <a class="btn btn--ghost-dark" href="/projetos/">Ver projetos</a>
       </div>
-      <div class="hero__bottom" data-reveal style="--d:.5s">
-        <p class="hero__note"><span class="dot"></span> Agenda aberta para novos projetos</p>
-        <div class="hero__cta-box">
-          <p>Sites, Apps, Plataformas SaaS e Inteligência Artificial.</p>
-          <div class="hero__ctas">
-            <a class="btn btn--accent" href={CASES.length ? '/cases/' : '/servicos/'}>{CASES.length ? 'Ver projetos' : 'Ver serviços'} <Icon name="arrow" class="arrow" /></a>
-            <a class="btn btn--light avatar-btn" href={hasWhatsapp() ? whatsappLink() : '/contato/'} {...(hasWhatsapp() && { target: '_blank', rel: 'noopener' })}><span class="av"><Logo variant="symbol" /></span> Falar com a gente</a>
-          </div>
-        </div>
-      </div>
-    </section>
-  </div>
+    </div>
+    <div class="cx-hero__foot wrap cx-in" style="--d:.7s">
+      <p><span class="cx-pulse" aria-hidden="true"></span> Agenda aberta para novos projetos</p>
+      <p class="cx-hint" aria-hidden="true">Passe o mouse no símbolo · clique para espalhar</p>
+    </div>
+  </section>
 
-  <!-- QUEM SOMOS -->
-  <section class="section" aria-labelledby="about-title">
+  <!-- 2. MANIFESTO -->
+  <section class="cx-sec cx-manifesto" aria-labelledby="manifesto-title">
     <div class="wrap">
-      <div class="sec-head">
-        <div>
-          <span class="tag" data-reveal>Quem somos</span>
-          <h2 id="about-title" class="h2" data-split>Criamos produtos digitais<br />claros e confiáveis para<br />quem quer crescer.</h2>
-        </div>
-        <div class="sec-head__aside" data-reveal>
-          <p>Um time de designers, desenvolvedores e especialistas em IA que trabalha como parte da sua equipe, do primeiro workshop ao lançamento.</p>
-          <a class="link-u" href="/sobre/">Conheça a Astravox</a>
-        </div>
-      </div>
-      <div class="showcase">
-        <a class="shot shot--dark" href="/projetos/#sistemas" data-reveal><span class="tag">Dashboard SaaS · SONVI</span><span class="shot__img shot__img--contain"><img src="/projetos/sonvi-dashboard.webp" alt="Painel de gestão do SONVI com vendas do mês por veículo, parte da empresa e meta" width="1611" height="1428" loading="lazy" decoding="async" /></span></a>
-        <a class="shot" href="/projetos/#sistemas" data-reveal style="--d:.1s"><span class="tag">Sistema de gestão · StayOne</span><span class="shot__img"><img src="/projetos/stayone-painel.webp" alt="Visão geral do StayOne com follow-ups, indicadores e próximos eventos" loading="lazy" decoding="async" /></span></a>
-        <a class="shot" href="/projetos/#sites" data-reveal style="--d:.2s"><span class="tag">Site institucional · Head 14</span><span class="shot__img"><img src="/projetos/head-14.webp" alt="Página inicial do site da Head 14, desenvolvido pela Astravox" width="1200" height="900" loading="lazy" decoding="async" /></span></a>
-      </div>
+      <h2 id="manifesto-title" class="cx-h2">Ideias viram produto.<br /><span class="cx-dim">Produto vira resultado.</span></h2>
+      <p class="cx-words" data-words>{manifesto.split(' ').map((w) => <span>{w} </span>)}</p>
     </div>
   </section>
 
-  <!-- NÚMEROS -->
-  {STATS.length > 0 && (
-  <section class="section" style="padding-top:0" aria-labelledby="stats-title">
-    <div class="wrap">
-      <span class="tag" data-reveal>Em números</span>
-      <h2 id="stats-title" class="sr-only">A Astravox em números</h2>
-      <div class="stats" style="margin-top:50px">
-        {STATS.map((s, i) => (
-          <div class="stat" data-reveal style={`--d:${i * 0.08}s`}>
-            <p class="stat__value" data-count={s.value}>{s.value}</p>
-            <h3>{s.label}</h3>
-            <p>{s.detail}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  </section>
-  )}
-
-  <!-- SERVIÇOS -->
-  <section class="dark-shell" aria-labelledby="svc-title">
-    <div class="dark section">
-      <div class="wrap">
-        <div class="sec-head">
-          <div>
-            <span class="tag tag--dark" data-reveal>Serviços</span>
-            <h2 id="svc-title" class="h2" data-split>Tudo o que seu<br />produto precisa.</h2>
-          </div>
-          <div class="sec-head__aside" data-reveal><p>Seis frentes com um só time: estratégia, design, desenvolvimento e inteligência artificial trabalhando juntos.</p></div>
+  <!-- 3. CAPÍTULOS: a constelação muda de forma ao rolar -->
+  <section class="cx-stage" id="o-que-fazemos" aria-labelledby="stage-title" style={`--passos:${capitulos.length}`}>
+    <div class="cx-stage__sticky">
+      <div class="cx-stage__frame">
+        <canvas class="cx-canvas" id="cx-stage" aria-hidden="true"></canvas>
+        <div class="cx-stage__head">
+          <h2 id="stage-title" class="cx-h3">Do ponto à constelação.</h2>
+          <p class="cx-dim">O que construímos para você</p>
         </div>
-        <div class="svc-wrap">
-          <ul class="svc-list" role="list">
-            {SERVICES.map((s, i) => (
-              <li class="svc-item" data-text={s.short} data-label={s.name} data-reveal style={`--d:${i * 0.05}s`}>
-                <a href={`/servicos/${s.slug}/`}>
-                  <span class="arr"><Icon name="right" /></span>
-                  {s.name}<sup>[0{i + 1}]</sup>
-                </a>
-              </li>
-            ))}
-          </ul>
-          <div class="svc-panel" aria-hidden="true">
-            <div class="svc-panel__card">
-              {svcKinds.map((k, i) => <div class="svc-panel__art" style="opacity:0"><Mock kind={k} hue={svcHues[i]} dark /></div>)}
-            </div>
-            <p class="svc-panel__label" id="svc-label"></p>
-            <p class="svc-panel__text" id="svc-text"></p>
-          </div>
-        </div>
-        <div class="svc-foot" data-reveal>
-          <span class="tag tag--dark">Do zero ao ar</span>
-          Estratégia · UX/UI · Front-end · Back-end · Cloud · SEO · Automação com IA
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SETORES -->
-  <section class="section" aria-labelledby="ind-title">
-    <div class="wrap">
-      <div class="sec-head">
-        <div>
-          <span class="tag" data-reveal>Setores</span>
-          <h2 id="ind-title" class="h2" data-split>Feito para negócios<br />onde confiança importa.</h2>
-        </div>
-        <div class="sec-head__aside" data-reveal><p>Startups e SaaS são o nosso núcleo. Saúde e finanças são especialidades, onde um bom design decide se as pessoas confiam no produto.</p></div>
-      </div>
-      <div class="cards">
-        {INDUSTRIES.map((ind, i) => (
-          <article class="card" data-reveal style={`--d:${i * 0.07}s`}>
-            <div class="card__top"><span class="card__icon"><Icon name={indIcons[i]} /></span><span class:list={['badge', ind.badge !== 'Core' && 'badge--hot']}>{ind.badge}</span></div>
-            <h3>{ind.name}</h3>
-            <p>{ind.text}</p>
-            <p class="chips">{ind.tags.join(' · ')}</p>
-          </article>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <!-- CASES -->
-  {CASES.length > 0 && (
-  <section class="section" style="padding-top:0" aria-labelledby="work-title">
-    <div class="wrap">
-      <div class="sec-head">
-        <div>
-          <span class="tag" data-reveal>Trabalhos selecionados</span>
-          <h2 id="work-title" class="h2" data-split>Projetos em destaque<br />& resultados reais.</h2>
-        </div>
-        <div class="sec-head__aside" data-reveal>
-          <p>Alguns dos nossos projetos mais recentes e o impacto que geraram para cada cliente.</p>
-          <a class="link-u" href="/cases/">Todos os cases</a>
-        </div>
-      </div>
-      <div class="work">
-        {CASES.map((c, i) => (
-          <article class="work-card" data-reveal style={`--d:${(i % 2) * 0.1}s`}>
-            <div class="work-card__media" style={`--h:${c.hue}`}>
-              <span class="tag tag--light">{c.category}</span>
-              <div class="work-card__art"><Mock kind={caseKinds[i % 4]} hue={c.hue} /></div>
-              <span class="result">{c.result}</span>
-            </div>
-            <div class="work-card__meta">
-              <div><h3>{c.title}</h3><p>{c.text}</p></div>
-            </div>
-          </article>
-        ))}
-      </div>
-    </div>
-  </section>
-  )}
-
-  <!-- PROCESSO -->
-  <section class="soft-shell" aria-labelledby="proc-title">
-    <div class="soft section">
-      <div class="wrap">
-        <div class="sec-head">
-          <div>
-            <span class="tag tag--light" data-reveal>Como trabalhamos</span>
-            <h2 id="proc-title" class="h2" data-split>Um time completo,<br />um processo claro.</h2>
-          </div>
-          <div class="sec-head__aside" data-reveal><p>Você sabe o que está acontecendo em cada semana do projeto, o que vem a seguir e quando vai ao ar.</p></div>
-        </div>
-        <ol class="process" role="list">
-          {PROCESS.map((p, i) => (
-            <li class:list={['step', i === 2 && 'step--dark']} data-reveal style={`--d:${i * 0.07}s`}>
-              <span class="step__n">{p.step}</span>
-              <h3>{p.title}</h3>
-              <p>{p.text}</p>
+        <ol class="cx-steps" role="list">
+          {capitulos.map((c, i) => (
+            <li class="cx-step" data-forma={c.forma}>
+              <div class="cx-step__top"><span class="mono">{c.rotulo}</span><span class="mono cx-step__n">{i + 1} / {capitulos.length}</span></div>
+              <h3>{c.titulo}</h3>
+              <p>{c.texto}</p>
+              <a class="cx-link" href={c.href}>{c.link} <Icon name="arrow" class="arrow" /></a>
             </li>
           ))}
         </ol>
-        <ul class="perks" role="list">
-          <li><span class="check"><Icon name="check" /></span> Conversa inicial gratuita</li>
-          <li><span class="check"><Icon name="check" /></span> Código e arquivos são seus</li>
-          <li><span class="check"><Icon name="check" /></span> Revisão com você toda semana</li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <FAQ items={FAQS} />
-
-  <!-- DEPOIMENTOS -->
-  {TESTIMONIALS.length > 0 && (
-  <section class="soft-shell" aria-labelledby="t-title">
-    <div class="soft section">
-      <div class="wrap">
-        <div class="sec-head">
-          <div>
-            <span class="tag tag--light" data-reveal>Depoimentos</span>
-            <h2 id="t-title" class="h2" data-split>O que nossos clientes<br />dizem do nosso trabalho.</h2>
-          </div>
-          <div class="sec-head__aside" data-reveal><p>Avaliações reais de quem já construiu com a gente.</p></div>
-        </div>
-        <div class="quotes">
-          {TESTIMONIALS.map((t, i) => (
-            <figure class="quote" data-reveal style={`--d:${i * 0.06}s`}>
-              <div class="quote__top"><span class="stars-r">{[1, 2, 3, 4, 5].map(() => <Icon name="star" />)}</span><span class="qm">”</span></div>
-              <blockquote>{t.quote}</blockquote>
-              <figcaption><span class="ini">{t.initials}</span><div>{t.name}<span>{t.role}</span></div></figcaption>
-            </figure>
-          ))}
-          <div class="quote quote--accent" data-reveal style="--d:.3s">
-            <p class="big">4,9 <span class="stars-r">{[1, 2, 3, 4, 5].map(() => <Icon name="star" />)}</span></p>
-            <p>Nota média dos nossos clientes. Quer conversar com um deles? Pedimos a indicação para você.</p>
-            <a class="link-u" style="border-color:var(--ink);color:var(--ink);margin-top:auto" href="/contato/">Falar com a Astravox</a>
-          </div>
+        <div class="cx-stage__nav" aria-hidden="true">
+          <button type="button" class="cx-round" data-step="-1" tabindex="-1"><Icon name="arrow" class="arrow cx-flip" /></button>
+          <span class="cx-dots">{capitulos.map(() => <i></i>)}</span>
+          <button type="button" class="cx-round" data-step="1" tabindex="-1"><Icon name="arrow" class="arrow" /></button>
         </div>
       </div>
     </div>
   </section>
-  )}
 
-  <div style="height:clamp(60px,8vw,110px)"></div>
-  <CTA />
+  <!-- 4. PROJETOS REAIS -->
+  <section class="cx-sec" aria-labelledby="proj-title">
+    <div class="wrap">
+      <div class="cx-head">
+        <h2 id="proj-title" class="cx-h2">Projetos no ar.<br /><span class="cx-dim">Feitos pela Astravox.</span></h2>
+        <a class="btn btn--ghost-dark" href="/projetos/">Todos os projetos <Icon name="arrow" class="arrow" /></a>
+      </div>
+      <div class="cx-proj">
+        {PROJETOS.map((p, i) => (
+          <a class="cx-card" href={`/projetos/#${p.segs[0]}`} data-reveal style={`--d:${(i % 3) * 0.08}s`}>
+            <span class="cx-card__img">{p.imagem && <img src={p.imagem} alt={`${p.titulo}: ${p.texto}`} loading="lazy" decoding="async" width="1200" height="900" />}</span>
+            <span class="cx-card__body">
+              <span class="cx-card__tags">{p.segs.map((s) => <span class="mono">{segNome(s)}</span>)}</span>
+              <strong>{p.titulo}</strong>
+              <span class="cx-card__txt">{p.texto}</span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. SERVIÇOS -->
+  <section class="cx-sec" aria-labelledby="svc-title">
+    <div class="wrap cx-svc">
+      <div class="cx-svc__aside">
+        <h2 id="svc-title" class="cx-h2">O que a Astravox<br /><span class="cx-dim">faz por você.</span></h2>
+        <p class="cx-dim">Um time de design, código e IA que trabalha como parte da sua equipe, do primeiro workshop ao lançamento.</p>
+      </div>
+      <ol class="cx-svc__list" role="list">
+        {SERVICES.map((s, i) => (
+          <li>
+            <a href={`/servicos/${s.slug}/`}>
+              <span class="mono cx-svc__n">{String(i + 1).padStart(2, '0')}</span>
+              <span class="cx-svc__name">{s.name}</span>
+              <Icon name="arrow" class="arrow" />
+              <span class="cx-svc__short">{s.short}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <!-- 6. PROCESSO -->
+  <section class="cx-sec" aria-labelledby="proc-title">
+    <div class="wrap">
+      <h2 id="proc-title" class="cx-h2">Como trabalhamos.<br /><span class="cx-dim">Cinco passos, sem surpresa.</span></h2>
+      <ol class="cx-proc" role="list" data-proc>
+        {PROCESS.map((p) => (
+          <li><span class="cx-proc__dot" aria-hidden="true"></span><span class="mono">{p.step}</span><h3>{p.title}</h3><p>{p.text}</p></li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <!-- 7. PERGUNTAS -->
+  <section class="cx-sec" aria-labelledby="faq-title">
+    <div class="wrap cx-faq">
+      <h2 id="faq-title" class="cx-h2">Perguntas<br /><span class="cx-dim">frequentes.</span></h2>
+      <div>
+        {FAQS.map((f, i) => (
+          <details open={i === 0}><summary>{f.q}<span class="cx-plus" aria-hidden="true"></span></summary><p>{f.a}</p></details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. CHAMADA FINAL: órbita -->
+  <section class="cx-final" aria-labelledby="final-title">
+    <canvas class="cx-canvas" id="cx-final" aria-hidden="true"></canvas>
+    <div class="cx-final__in">
+      <h2 id="final-title" class="cx-h1">Vamos colocar<br />sua ideia em órbita?</h2>
+      <p class="cx-lead">Conte o que você precisa. Respondemos no mesmo dia útil.</p>
+      <div class="cx-ctas">
+        <a class="btn btn--accent" {...contato}>Falar no WhatsApp <Icon name="arrow" class="arrow" /></a>
+        <a class="btn btn--ghost-dark" href="/contato/">Outras formas de contato</a>
+      </div>
+    </div>
+  </section>
 </Base>
+
+<script>
+  import { Constelacao } from '../scripts/constelacao/motor';
+  import { FORMAS } from '../scripts/constelacao/formas';
+
+  const movel = window.matchMedia('(max-width: 760px)').matches;
+  const reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* Topo: símbolo à direita no computador, ao fundo no celular */
+  const cvHero = document.getElementById('cx-hero') as HTMLCanvasElement | null;
+  if (cvHero) {
+    const hero = new Constelacao(cvHero, {
+      quantidade: movel ? 2600 : 6500,
+      formas: FORMAS,
+      inicial: 'simbolo',
+      interativo: true,
+      entrada: true,
+      layout: (w, h) => (w < 900
+        ? { cx: w * 0.6, cy: h * 0.23, escala: Math.min(w * 0.36, h * 0.17) }
+        : { cx: w * 0.75, cy: h * 0.5, escala: Math.min(h * 0.36, w * 0.19) }),
+    });
+    cvHero.parentElement!.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('a,button')) return;
+      hero.explodir();
+    });
+  }
+
+  /* Palavra que gira no título */
+  const rot = document.querySelector<HTMLElement>('[data-rot]');
+  if (rot) {
+    rot.innerHTML = (rot.dataset.rot ?? '').split('|').map((p, i) => `<span${i ? '' : ' class="is-on"'}>${p}</span>`).join('');
+  }
+  if (rot && !reduz) {
+    const itens = [...rot.children] as HTMLElement[];
+    let i = 0;
+    const medir = () => { rot.style.width = `${itens[i].offsetWidth}px`; };
+    document.fonts?.ready.then(medir); medir();
+    setInterval(() => {
+      itens[i].classList.remove('is-on'); itens[i].classList.add('is-off');
+      const sai = itens[i];
+      setTimeout(() => sai.classList.remove('is-off'), 700);
+      i = (i + 1) % itens.length;
+      itens[i].classList.add('is-on');
+      medir();
+    }, 2200);
+    window.addEventListener('resize', medir);
+  }
+
+  /* Manifesto: palavras acendem conforme a rolagem */
+  const words = document.querySelector<HTMLElement>('[data-words]');
+  const procs = document.querySelector<HTMLElement>('[data-proc]');
+  const spans = words ? ([...words.children] as HTMLElement[]) : [];
+
+  /* Capítulos: a rolagem escolhe a forma */
+  const stage = document.querySelector<HTMLElement>('.cx-stage');
+  const cvStage = document.getElementById('cx-stage') as HTMLCanvasElement | null;
+  const passos = [...document.querySelectorAll<HTMLElement>('.cx-step')];
+  const dots = [...document.querySelectorAll<HTMLElement>('.cx-dots i')];
+  let cena: Constelacao | null = null;
+  if (cvStage && stage) {
+    cena = new Constelacao(cvStage, {
+      quantidade: movel ? 3200 : 8000,
+      formas: FORMAS,
+      inicial: passos[0]?.dataset.forma ?? 'sites',
+      poeira: 0.18,
+      interativo: true,
+      layout: (w, h) => (w < 760
+        ? { cx: w / 2, cy: h * 0.34, escala: Math.min(w * 0.33, h * 0.2) }
+        : w < 900 ? { cx: w * 0.5, cy: h * 0.4, escala: Math.min(h * 0.26, w * 0.22) }
+        : { cx: w * 0.62, cy: h * 0.48, escala: Math.min(h * 0.3, w * 0.2) }),
+    });
+    stage.classList.add('is-live');
+  }
+  let ativo = -1;
+  function ir(i: number) {
+    if (i === ativo) return;
+    ativo = i;
+    passos.forEach((p, j) => p.classList.toggle('is-on', j === i));
+    dots.forEach((d, j) => d.classList.toggle('is-on', j === i));
+    cena?.morph(passos[i].dataset.forma!, { explosao: 0.02 });
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => {
+    if (!stage) return;
+    const alvo = Math.max(0, Math.min(passos.length - 1, ativo + Number(b.dataset.step)));
+    const altura = stage.offsetHeight - window.innerHeight;
+    window.scrollTo({ top: stage.offsetTop + (altura * (alvo + 0.5)) / passos.length, behavior: reduz ? 'auto' : 'smooth' });
+  }));
+
+  function rolar() {
+    const vh = window.innerHeight;
+    if (stage && passos.length) {
+      const r = stage.getBoundingClientRect();
+      const p = Math.min(0.9999, Math.max(0, -r.top / Math.max(1, r.height - vh)));
+      ir(Math.floor(p * passos.length));
+    }
+    if (words) {
+      const r = words.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (r.height + vh * 0.35)));
+      const k = Math.round(p * spans.length);
+      spans.forEach((s, j) => s.classList.toggle('is-lit', j < k));
+    }
+    if (procs) {
+      const r = procs.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (vh * 0.8 - r.top) / (r.height + vh * 0.2)));
+      procs.style.setProperty('--p', p.toFixed(3));
+      [...procs.children].forEach((li, j, a) => li.classList.toggle('is-lit', p >= j / a.length));
+    }
+  }
+  let pend = false;
+  window.addEventListener('scroll', () => { if (!pend) { pend = true; requestAnimationFrame(() => { pend = false; rolar(); }); } }, { passive: true });
+  rolar();
+
+  /* Final: órbita girando atrás do texto */
+  const cvFinal = document.getElementById('cx-final') as HTMLCanvasElement | null;
+  if (cvFinal) {
+    new Constelacao(cvFinal, {
+      quantidade: movel ? 2200 : 5000,
+      formas: FORMAS,
+      inicial: 'orbita',
+      interativo: true,
+      layout: (w, h) => ({ cx: w / 2, cy: h * 0.5, escala: Math.min(w * 0.27, h * 0.42) }),
+    });
+  }
+</script>
