@@ -19,7 +19,8 @@ html.noite :focus-visible { outline-color: var(--lime); box-shadow: none; }
 @keyframes cx-in { to { opacity: 1; transform: none; } }
 
 /* ---------- 1. Topo ---------- */
-.cx-hero { position: relative; min-height: 100svh; display: grid; grid-template-rows: 1fr auto; overflow: hidden; isolation: isolate; cursor: crosshair; }
+.cx-hero { position: relative; min-height: 100svh; display: grid; grid-template-rows: 1fr auto; overflow: hidden; isolation: isolate; }
+@media (pointer: fine) { .cx-hero { cursor: crosshair; } }
 .cx-hero::after { content: ''; position: absolute; inset: auto 0 0; height: 30%; background: linear-gradient(transparent, #050507); z-index: -1; pointer-events: none; }
 .cx-hero .cx-canvas { z-index: -2; }
 .cx-hero__in { align-self: center; padding-top: 120px; display: grid; gap: 26px; justify-items: start; pointer-events: none; }
