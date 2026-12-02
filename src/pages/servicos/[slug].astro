@@ -13,6 +13,16 @@ export function getStaticPaths() {
 }
 const { s, kind, hue } = Astro.props as { s: Service; kind: any; hue: number };
 const others = SERVICES.filter((o) => o.slug !== s.slug);
+// Forma da constelação no topo de cada serviço
+const FORMA_POR_SERVICO: Record<string, string[]> = {
+  'criacao-de-sites': ['sites'],
+  'desenvolvimento-de-aplicativos': ['apps'],
+  'plataformas-saas-e-dashboards': ['sistemas'],
+  'solucoes-com-inteligencia-artificial': ['ia'],
+  'ux-ui-design': ['sites', 'apps'],
+  'branding-e-design-system': ['simbolo'],
+};
+const formas = FORMA_POR_SERVICO[s.slug] ?? ['simbolo'];
 const url = `${SITE.url}/servicos/${s.slug}/`;
 const schema = [
   {
@@ -30,7 +40,8 @@ const schema = [
 ];
 ---
 <Base title={s.title} description={s.metaDescription} schema={schema} headerVariant="light" breadcrumb={[{ name: 'Serviços', path: '/servicos/' }, { name: s.name, path: `/servicos/${s.slug}/` }]}>
-  <section class="page-hero">
+  <section class="page-hero hero-cx">
+    <canvas class="cx-canvas" id="cx-servico" data-formas={formas.join(',')} aria-hidden="true"></canvas>
     <div class="wrap">
       <ol class="breadcrumb" role="list"><li><a href="/">Início</a></li><li><a href="/servicos/">Serviços</a></li><li>{s.name}</li></ol>
       <span class="tag">{s.tags.join(' · ')}</span>
@@ -43,9 +54,6 @@ const schema = [
     </div>
   </section>
 
-  <div class="wrap">
-    <div class="shot" style="aspect-ratio:21/9;border-radius:var(--radius)" data-reveal><Mock kind={kind} hue={hue} /></div>
-  </div>
 
   <section class="section">
     <div class="wrap two-col">
@@ -91,3 +99,9 @@ const schema = [
 
   <CTA />
 </Base>
+
+<script>
+  import { montarHeroConstelacao } from '../../scripts/constelacao/hero';
+  const cv = document.getElementById('cx-servico') as HTMLCanvasElement | null;
+  if (cv) montarHeroConstelacao(cv, { formas: (cv.dataset.formas ?? 'simbolo').split(',') });
+</script>

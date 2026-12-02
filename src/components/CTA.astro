@@ -1,5 +1,4 @@
 ---
-import Orbit from './Orbit.astro';
 import Icon from './Icon.astro';
 import { whatsappLink, hasWhatsapp, SITE } from '../data/site';
 interface Props { title?: string; text?: string }
@@ -7,7 +6,7 @@ const { title = 'Tem uma ideia? Vamos tirar do papel.', text = `Agende uma conve
 ---
 <section class="dark-shell" aria-labelledby="cta-title">
   <div class="dark cta">
-    <Orbit />
+    <canvas class="cta-cx" aria-hidden="true"></canvas>
     <span class="tag tag--dark" data-reveal>Vamos conversar</span>
     <h2 id="cta-title" data-reveal style="--d:.08s">{title}</h2>
     <p data-reveal style="--d:.16s">{text}</p>
@@ -17,3 +16,20 @@ const { title = 'Tem uma ideia? Vamos tirar do papel.', text = `Agende uma conve
     </div>
   </div>
 </section>
+
+<script>
+  // Órbita de partículas atrás da chamada (a mesma da página inicial)
+  import { Constelacao } from '../scripts/constelacao/motor';
+  import { FORMAS } from '../scripts/constelacao/formas';
+  const movel = window.matchMedia('(max-width: 760px)').matches;
+  document.querySelectorAll<HTMLCanvasElement>('.cta-cx').forEach((cv) => {
+    new Constelacao(cv, {
+      quantidade: movel ? 2000 : 4500,
+      formas: FORMAS,
+      inicial: 'orbita',
+      interativo: true,
+      poeira: 0.2,
+      layout: (w, h) => ({ cx: w / 2, cy: h * 0.5, escala: Math.min(w * 0.27, h * 0.42) }),
+    });
+  });
+</script>

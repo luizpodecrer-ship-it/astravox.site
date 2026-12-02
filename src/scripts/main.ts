@@ -45,7 +45,23 @@ function setMenu(open: boolean) {
   }
 }
 menuBtn?.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
-menu?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setMenu(false)));
+// Link para outra página: a cortina fica aberta até a nova página carregar (sem animação de "voltar").
+// Link para a mesma página ou âncora: fecha normalmente.
+menu?.querySelectorAll<HTMLAnchorElement>('a').forEach((a) => a.addEventListener('click', (e) => {
+  if (a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const destino = new URL(a.href, location.href);
+  if (destino.origin === location.origin && destino.pathname !== location.pathname) return;
+  setMenu(false);
+}));
+// Voltar pelo navegador (cache de página): reabre a página com o menu fechado
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted || !menu) return;
+  menu.classList.remove('is-open', 'is-closing');
+  document.body.classList.remove('menu-open');
+  document.body.style.overflow = '';
+  menu.inert = true;
+  menuBtn?.setAttribute('aria-expanded', 'false');
+});
 document.addEventListener('keydown', (e) => {
   if (!document.body.classList.contains('menu-open')) return;
   if (e.key === 'Escape') { setMenu(false); menuBtn?.focus(); return; }

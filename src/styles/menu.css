@@ -8,8 +8,8 @@
 .fs-menu.is-open { clip-path: inset(0 0 0 0); visibility: visible; pointer-events: auto; transition: clip-path 1.1s var(--ease-cortina) .1s; }
 .fs-menu.is-closing { clip-path: inset(0 0 100% 0); visibility: visible; transition: clip-path 1s var(--ease-cortina), visibility 0s 1s; }
 
-.fs-menu__in { min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; gap: 40px; padding: 108px max(var(--gutter), calc((100% - var(--wrap)) / 2 + 32px)) 34px; transition: transform .7s cubic-bezier(.55,0,1,.45), opacity .7s; }
-.fs-menu.is-closing .fs-menu__in { transform: scale(.92); opacity: .5; }
+.fs-menu__in { min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; gap: 40px; padding: 108px max(var(--gutter), calc((100% - var(--wrap)) / 2 + 32px)) 34px; }
+.fs-menu.is-closing .fs-menu__in { opacity: .6; transition: opacity .6s; }
 
 /* Entradas em sequência depois da cortina */
 .fs-rv { opacity: 0; transform: translateY(30px); }

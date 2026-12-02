@@ -453,7 +453,7 @@ ul[role='list'], ol[role='list'] { list-style: none; padding: 0; }
 .field textarea { min-height: 140px; resize: vertical; }
 .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 4px rgba(209,255,43,.55); }
 .chips-select { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips-select label { cursor: pointer; }
+.chips-select label { cursor: pointer; position: relative; }
 .chips-select input { position: absolute; opacity: 0; pointer-events: none; }
 .chips-select span { display: inline-block; padding: 9px 15px; border-radius: 999px; border: 1px solid var(--line); font-size: 14px; transition: all .2s; }
 .chips-select input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }

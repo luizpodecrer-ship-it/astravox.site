@@ -97,3 +97,21 @@ html.noite .nav .btn { --bg: var(--lime); --fg: var(--ink); }
 .social-ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.14); transition: background .25s, color .25s, border-color .25s; }
 .social-ic svg { width: 16px; height: 16px; }
 .social-link:hover .social-ic { background: var(--lime); color: var(--ink); border-color: var(--lime); }
+
+/* Topo das páginas internas com a constelação ao lado do texto */
+.hero-cx { position: relative; isolation: isolate; overflow: hidden; min-height: min(90svh, 800px); display: flex; align-items: center; }
+.hero-cx > .cx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.hero-cx > .wrap { pointer-events: none; }
+.hero-cx > .wrap > * { pointer-events: auto; }
+.hero-cx h1 { font-size: clamp(44px, 5.4vw, 84px); }
+.hero-cx .lead { max-width: 540px; }
+.hero-cx__rotulo { position: absolute; right: clamp(22px, 8vw, 120px); bottom: 32px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+.hero-cx__rotulo::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px 1px rgba(209,255,43,.55); }
+@media (pointer: fine) { .hero-cx { cursor: crosshair; } }
+@media (max-width: 899px) {
+  .hero-cx { align-items: flex-end; padding-top: 40svh; min-height: 0; }
+  .hero-cx__rotulo { display: none; }
+}
+
+/* Chamada final (CTA) com a órbita de partículas */
+.cta-cx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }

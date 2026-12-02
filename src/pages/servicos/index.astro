@@ -12,7 +12,9 @@ const schema = [{
 }];
 ---
 <Base title="Serviços: Sites, Apps, SaaS e IA | Astravox" description="Conheça os serviços da Astravox: criação de sites, desenvolvimento de aplicativos, plataformas SaaS, soluções com IA, UX/UI design e branding." schema={schema} headerVariant="light" breadcrumb={[{ name: 'Serviços', path: '/servicos/' }]}>
-  <section class="page-hero">
+  <section class="page-hero hero-cx">
+    <canvas class="cx-canvas" id="cx-servicos" aria-hidden="true"></canvas>
+    <span class="hero-cx__rotulo" id="cx-servicos-rotulo" aria-hidden="true"></span>
     <div class="wrap">
       <ol class="breadcrumb" role="list"><li><a href="/">Início</a></li><li>Serviços</li></ol>
       <span class="tag">Serviços</span>
@@ -35,3 +37,13 @@ const schema = [{
   </section>
   <CTA />
 </Base>
+
+<script>
+  import { montarHeroConstelacao } from '../../scripts/constelacao/hero';
+  const cv = document.getElementById('cx-servicos') as HTMLCanvasElement | null;
+  if (cv) montarHeroConstelacao(cv, {
+    formas: ['sites', 'sistemas', 'apps', 'ia'],
+    rotulo: document.getElementById('cx-servicos-rotulo'),
+    nomes: { sites: 'Sites', sistemas: 'Sistemas e dashboards', apps: 'Aplicativos', ia: 'Inteligência artificial' },
+  });
+</script>

@@ -1,12 +1,16 @@
-// Teste no Cloudflare (Workers com arquivos estáticos). Não afeta o site no Netlify.
-// Publica só o site público (pasta dist). O painel de propostas depende do Netlify e não funciona aqui.
+// Cloudflare Workers: site estático (dist) + worker/index.js para as rotas dinâmicas.
+// /api/* é repassado ao Netlify (funções das propostas) e /p/<código> abre a página da proposta,
+// então o site e as propostas funcionam tanto no Netlify quanto no Cloudflare.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "astravox",
+  "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/p/*"]
   }
 }
