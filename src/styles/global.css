@@ -157,31 +157,13 @@ ul[role='list'], ol[role='list'] { list-style: none; padding: 0; }
 .nav__progress { display: none; font-family: var(--mono); font-size: 10px; opacity: 0; transition: opacity .3s; min-width: 30px; text-align: right; color: var(--muted-dark); }
 .header.is-scrolled .nav__progress { opacity: 1; }
 .nav .btn { height: 40px; padding: 0 18px; font-size: 14px; --bg: #fff; --fg: var(--ink); }
-.nav__toggle { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,0.1); }
 .header--light:not(.is-scrolled) .nav__toggle { background: var(--soft); }
-.nav__toggle span { display: block; width: 16px; height: 1.5px; background: currentColor; position: relative; transition: transform .3s var(--ease); }
-.nav__toggle span::before, .nav__toggle span::after { content: ''; position: absolute; left: 0; width: 16px; height: 1.5px; background: currentColor; transition: transform .3s var(--ease); }
-.nav__toggle span::before { top: -5px; } .nav__toggle span::after { top: 5px; }
-.menu-open .nav__toggle span { background: transparent; }
-.menu-open .nav__toggle span::before { transform: translateY(5px) rotate(45deg); }
-.menu-open .nav__toggle span::after { transform: translateY(-5px) rotate(-45deg); }
-.nav__cta-desktop { display: none !important; }
+.menu-open .menu-open .menu-open .nav__cta-desktop { display: none !important; }
 @media (min-width: 900px) {
   .nav__links { display: flex; }
   .nav__progress { display: block; }
-  .nav__toggle { display: none; }
   .nav__cta-desktop { display: inline-flex !important; }
 }
-
-.mobile-menu {
-  position: fixed; inset: 0; z-index: 45; background: var(--ink); color: #fff;
-  padding: 110px var(--gutter) 40px; display: flex; flex-direction: column; justify-content: space-between;
-  opacity: 0; visibility: hidden; transition: opacity .35s var(--ease), visibility .35s;
-}
-.menu-open .mobile-menu { opacity: 1; visibility: visible; }
-.mobile-menu ul { display: grid; gap: 6px; }
-.mobile-menu li a { font-size: 40px; letter-spacing: -0.04em; font-weight: 500; display: block; padding: 4px 0; }
-.mobile-menu .mm-foot { display: grid; gap: 12px; }
 
 /* ---------- Hero ---------- */
 .hero-shell { padding: 8px; }

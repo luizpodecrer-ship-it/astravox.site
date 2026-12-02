@@ -5,6 +5,12 @@ import { MENU as NAV, SITE, whatsappLink, hasWhatsapp } from '../data/site';
 interface Props { variant?: 'dark' | 'light' }
 const { variant = 'dark' } = Astro.props;
 const path = Astro.url.pathname;
+const itens = [{ label: 'Início', href: '/' }, ...NAV];
+const fotos = [
+  { src: '/projetos/sonvi-dashboard.webp', alt: 'Painel do SONVI', href: '/projetos/#sistemas', rotulo: 'SONVI · Sistema' },
+  { src: '/projetos/head-14.webp', alt: 'Site da Head 14', href: '/projetos/#sites', rotulo: 'Head 14 · Site' },
+];
+const ativo = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 ---
 <header class:list={['header', variant === 'light' && 'header--light']} id="header">
   <nav class="nav" aria-label="Principal">
@@ -15,17 +21,47 @@ const path = Astro.url.pathname;
     <div class="nav__right">
       <span class="nav__progress" id="progress" aria-hidden="true">0%</span>
       <a class="btn nav__cta-desktop" href="/contato/">Fale conosco</a>
-      <button class="nav__toggle" id="menu-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobile-menu"><span></span></button>
+      <button class="nav__toggle" id="menu-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="fs-menu"><i></i><i></i><i></i></button>
     </div>
   </nav>
 </header>
-<div class="mobile-menu" id="mobile-menu" inert>
-  <ul role="list">
-    <li><a href="/">Início</a></li>
-    {NAV.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
-  </ul>
-  <div class="mm-foot">
-    <a class="btn btn--accent btn--block" href="/contato/">Iniciar um projeto <Icon name="arrow" class="arrow" /></a>
-    {hasWhatsapp() && <a class="btn btn--ghost-dark btn--block" href={whatsappLink()} target="_blank" rel="noopener"><Icon name="wa" /> WhatsApp</a>}
+
+<!-- Menu em tela cheia: abre com uma cortina de baixo para cima -->
+<div class="fs-menu" id="fs-menu" inert aria-label="Menu">
+  <div class="fs-menu__in">
+    <div class="fs-top fs-rv" style="--d:0s">
+      <p class="fs-brand">Astravox®</p>
+      <p class="fs-tag">Tecnologia inteligente, segura e sob medida.</p>
+    </div>
+
+    <div class="fs-mid">
+      <ul class="fs-links" role="list">
+        {itens.map((l, i) => (
+          <li class="fs-rv" style={`--d:${(0.05 + i * 0.07).toFixed(2)}s`}>
+            <a class="fs-link" href={l.href} aria-current={ativo(l.href) ? 'page' : undefined}>
+              <span class="sr-only">{l.label}</span>
+              <span class="fs-chars" aria-hidden="true">{[...l.label].map((c, j) => <span style={`--i:${j}`}>{c === ' ' ? ' ' : c}</span>)}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div class="fs-fotos">
+        {fotos.map((f, i) => (
+          <a class="fs-foto fs-rv-img" href={f.href} style={`--d:${(0.15 + i * 0.06).toFixed(2)}s`}>
+            <img src={f.src} alt={f.alt} loading="lazy" decoding="async" />
+            <span>{f.rotulo}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+
+    <div class="fs-bottom">
+      <div class="fs-social">
+        {SITE.social.instagram && <a class="fs-rv" style="--d:.25s" href={SITE.social.instagram} target="_blank" rel="noopener" aria-label="Instagram da Astravox"><Icon name="ig" /></a>}
+        {hasWhatsapp() && <a class="fs-rv" style="--d:.31s" href={whatsappLink()} target="_blank" rel="noopener" aria-label="Conversar no WhatsApp"><Icon name="wa" /></a>}
+        <a class="fs-cta fs-rv" style="--d:.37s" href="/contato/">Iniciar um projeto <Icon name="arrow" /></a>
+      </div>
+      <span class="fs-loc fs-rv" style="--d:.3s">{[SITE.address.city, SITE.address.region, 'Brasil'].filter(Boolean).join(' · ')}</span>
+    </div>
   </div>
 </div>

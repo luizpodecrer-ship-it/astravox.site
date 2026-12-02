@@ -18,19 +18,39 @@ function onScroll() {
 window.addEventListener('scroll', () => { if (!ticking) { requestAnimationFrame(onScroll); ticking = true; } }, { passive: true });
 onScroll();
 
-/* Menu mobile */
+/* Menu em tela cheia: cortina que sobe, foco preso dentro, Esc fecha */
 const menuBtn = document.getElementById('menu-btn');
-const menu = document.getElementById('mobile-menu');
+const menu = document.getElementById('fs-menu');
+let fechando: number | undefined;
+const focaveis = () => [menuBtn, ...(menu?.querySelectorAll<HTMLElement>('a[href],button') ?? [])].filter(Boolean) as HTMLElement[];
 function setMenu(open: boolean) {
+  if (!menu || open === document.body.classList.contains('menu-open')) return;
+  window.clearTimeout(fechando);
   document.body.classList.toggle('menu-open', open);
   menuBtn?.setAttribute('aria-expanded', String(open));
   menuBtn?.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
-  if (menu) menu.inert = !open;
+  menu.inert = !open;
   document.body.style.overflow = open ? 'hidden' : '';
+  if (open) {
+    menu.classList.remove('is-closing');
+    void menu.offsetWidth; // garante que a cortina parte de baixo
+    menu.classList.add('is-open');
+  } else {
+    menu.classList.remove('is-open');
+    menu.classList.add('is-closing');
+    fechando = window.setTimeout(() => menu.classList.remove('is-closing'), reduce ? 250 : 1100);
+  }
 }
 menuBtn?.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
 menu?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setMenu(false)));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+document.addEventListener('keydown', (e) => {
+  if (!document.body.classList.contains('menu-open')) return;
+  if (e.key === 'Escape') { setMenu(false); menuBtn?.focus(); return; }
+  if (e.key !== 'Tab') return;
+  const f = focaveis(), primeiro = f[0], ultimo = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+  else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+});
 
 /* Títulos com linhas que sobem (data-split) */
 document.querySelectorAll<HTMLElement>('[data-split]').forEach((el) => {
