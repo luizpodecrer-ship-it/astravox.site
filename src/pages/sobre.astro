@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import CTA from '../components/CTA.astro';
+import '../styles/conceito.css';
 import { SITE, STATS, PROCESS } from '../data/site';
 const values = [
   ['Clareza acima de tudo', 'Se o usuário precisa pensar, o design ainda não está pronto.'],
@@ -10,7 +11,8 @@ const values = [
 ];
 ---
 <Base title="Sobre a Astravox | Agência Digital de Produtos e IA" description="Conheça a Astravox: agência digital que une estratégia, design, desenvolvimento e inteligência artificial para criar produtos digitais que geram resultado." headerVariant="light" breadcrumb={[{ name: 'Sobre', path: '/sobre/' }]}>
-  <section class="page-hero">
+  <section class="page-hero sobre-hero">
+    <canvas class="cx-canvas" id="cx-sobre" aria-hidden="true"></canvas>
     <div class="wrap">
       <ol class="breadcrumb" role="list"><li><a href="/">Início</a></li><li>Sobre</li></ol>
       <span class="tag">Sobre nós</span>
@@ -44,3 +46,37 @@ const values = [
   </section>
   <CTA />
 </Base>
+
+<style>
+  .sobre-hero { position: relative; isolation: isolate; overflow: hidden; min-height: min(100svh, 860px); display: flex; align-items: center; cursor: crosshair; }
+  .sobre-hero .cx-canvas { z-index: -1; }
+  .sobre-hero .wrap { pointer-events: none; }
+  .sobre-hero .wrap > * { pointer-events: auto; }
+  .sobre-hero .lead { max-width: 520px; }
+  .sobre-hero h1 { font-size: clamp(44px, 5.4vw, 84px); }
+  @media (max-width: 899px) { .sobre-hero { align-items: flex-end; padding-top: 46svh; } }
+  @media (pointer: coarse) { .sobre-hero { cursor: auto; } }
+</style>
+
+<script>
+  import { Constelacao } from '../scripts/constelacao/motor';
+  import { FORMAS } from '../scripts/constelacao/formas';
+  const cv = document.getElementById('cx-sobre') as HTMLCanvasElement | null;
+  if (cv) {
+    const movel = window.matchMedia('(max-width: 760px)').matches;
+    const c = new Constelacao(cv, {
+      quantidade: movel ? 2600 : 6500,
+      formas: FORMAS,
+      inicial: 'simbolo',
+      interativo: true,
+      entrada: true,
+      layout: (w, h) => (w < 900
+        ? { cx: w * 0.6, cy: h * 0.24, escala: Math.min(w * 0.36, h * 0.17) }
+        : { cx: w * 0.76, cy: h * 0.52, escala: Math.min(h * 0.34, w * 0.18) }),
+    });
+    cv.parentElement!.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('a,button')) return;
+      c.explodir();
+    });
+  }
+</script>
