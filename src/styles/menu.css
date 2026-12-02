@@ -59,14 +59,13 @@
 .menu-open .nav__links, .menu-open .nav__progress, .menu-open .nav__cta-desktop { opacity: 0; pointer-events: none; }
 .nav__links, .nav__cta-desktop { transition: opacity .3s; }
 
-/* Botão de três barras que vira X (todas as telas) */
-.nav__toggle { display: inline-flex !important; flex-direction: column; justify-content: center; align-items: center; gap: 4px; width: 42px; height: 42px; border-radius: 50%; background: rgba(255,255,255,.1); transition: background .3s; }
-.nav__toggle i { display: block; width: 16px; height: 1.5px; background: currentColor; border-radius: 2px; transition: transform .6s cubic-bezier(.65,0,.35,1) .15s, opacity .4s .15s; }
-.nav__toggle:hover { background: rgba(255,255,255,.18); }
-.menu-open .nav__toggle { background: rgba(11,11,16,.08); }
-.menu-open .nav__toggle i:nth-child(1) { transform: translateY(5.5px) rotate(45deg); }
+/* Três traços longos, como na referência, que viram X (todas as telas) */
+.nav__toggle { display: inline-flex !important; flex-direction: column; justify-content: center; align-items: stretch; gap: 6px; width: 52px; height: 44px; padding: 0 6px; border-radius: 10px; background: none; }
+.nav__toggle i { display: block; width: 100%; height: 2px; background: currentColor; border-radius: 1px; transition: transform .7s cubic-bezier(.65,0,.35,1) .2s, opacity .5s .2s; }
+.nav__toggle:hover i:nth-child(2) { transform: scaleX(.7); transform-origin: right; }
+.menu-open .nav__toggle i:nth-child(1) { transform: translateY(8px) rotate(45deg); }
 .menu-open .nav__toggle i:nth-child(2) { opacity: 0; transform: scaleX(0); }
-.menu-open .nav__toggle i:nth-child(3) { transform: translateY(-5.5px) rotate(-45deg); }
+.menu-open .nav__toggle i:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
 
 @media (prefers-reduced-motion: reduce) {
   .fs-menu.is-open, .fs-menu.is-closing { transition: opacity .2s, visibility 0s .2s; clip-path: inset(0 0 0 0); }
