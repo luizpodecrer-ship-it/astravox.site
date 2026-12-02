@@ -231,7 +231,87 @@ function arroba(n: number) {
   return fim(o);
 }
 
+/* ---------- Cérebro neural (menu): nós, conexões e sinais que viajam entre eles ---------- */
+const NEURAL = (() => {
+  let seed = 9001;
+  const rr = () => { const x = Math.sin(seed++ * 78.233 + 12.9898) * 43758.5453; return x - Math.floor(x); };
+  const nos: [number, number, number, number][] = []; // x, y, z, raio
+  for (const lado of [-1, 1]) {
+    for (let i = 0; i < 38; i++) {
+      // ponto dentro de um elipsoide (um hemisfério), mais denso perto da casca
+      const u = rr() * 2 - 1, th = rr() * Math.PI * 2, k = 0.55 + 0.45 * Math.cbrt(rr());
+      const sx = Math.sqrt(1 - u * u);
+      nos.push([lado * 0.5 + sx * Math.cos(th) * 0.55 * k, u * 0.62 * k - 0.04, sx * Math.sin(th) * 0.8 * k, rr() > 0.82 ? 0.06 : 0.032]);
+    }
+  }
+  // ponte entre os hemisférios
+  for (let i = 0; i < 5; i++) nos.push([(rr() - 0.5) * 0.18, -0.1 + i * 0.07, (rr() - 0.5) * 0.3, 0.03]);
+  const d2 = (a: number[], b: number[]) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const viz: number[][] = nos.map(() => []);
+  const arestas: [number, number][] = [];
+  nos.forEach((a, i) => {
+    nos.map((b, j) => [j, d2(a, b)] as const).filter(([j]) => j !== i).sort((x, y) => x[1] - y[1]).slice(0, 3).forEach(([j]) => {
+      if (!viz[i].includes(j)) { viz[i].push(j); viz[j].push(i); arestas.push([i, j]); }
+    });
+  });
+  // cada sinal faz um passeio fixo pela rede (64 saltos, depois repete)
+  const SINAIS = 90, SALTOS = 64;
+  const passeios = Array.from({ length: SINAIS }, () => {
+    let atual = Math.floor(rr() * nos.length), anterior = -1;
+    const p = [atual];
+    for (let h = 0; h < SALTOS; h++) {
+      const op = viz[atual].filter((v) => v !== anterior);
+      const prox = (op.length ? op : viz[atual])[Math.floor(rr() * (op.length || viz[atual].length))];
+      anterior = atual; atual = prox; p.push(atual);
+    }
+    return { p, vel: 0.9 + rr() * 1.3, fase: rr() * SALTOS };
+  });
+  return { nos, arestas, passeios, SINAIS, SALTOS };
+})();
+
+function neural(n: number) {
+  ri = 700;
+  const o: P = [];
+  const { nos, arestas, passeios } = NEURAL;
+  const porNo = Math.max(6, Math.floor((n * 0.2) / nos.length));
+  nos.forEach(([x, y, z, raio]) => {
+    for (let i = 0; i < porNo * (raio > 0.05 ? 2 : 1); i++) {
+      const u = rnd() * 2 - 1, th = rnd() * 6.283, k = Math.cbrt(rnd()) * raio, sx = Math.sqrt(1 - u * u);
+      ponto(o, x + sx * Math.cos(th) * k, y + u * k, z + sx * Math.sin(th) * k, 0.95, 0);
+    }
+  });
+  arestas.forEach(([a, b]) => {
+    const A = nos[a], B = nos[b], len = Math.sqrt((A[0] - B[0]) ** 2 + (A[1] - B[1]) ** 2 + (A[2] - B[2]) ** 2);
+    const k = Math.max(2, Math.round(len / 0.02));
+    for (let i = 1; i < k; i++) { const t = i / k; ponto(o, A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t, 0.55, 0); }
+  });
+  // casca do cérebro: dois hemisférios com sulcos (dobras) desenhados por pontos finos
+  const casca = Math.floor(n * 0.26), ouro = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < casca; i++) {
+    const lado = i % 2 ? 1 : -1, j = i >> 1, m = casca >> 1;
+    const y = 1 - (j / (m - 1)) * 2, rr0 = Math.sqrt(Math.max(0, 1 - y * y)), th = ouro * j;
+    let x = Math.cos(th) * rr0, z = Math.sin(th) * rr0;
+    if (lado * x < -0.55) continue; // abre a face interna entre os hemisférios
+    const sulco = 1 + 0.06 * Math.sin(th * 7 + y * 9) * Math.cos(y * 6);
+    ponto(o, lado * 0.5 + x * 0.6 * sulco, y * 0.66 * sulco - 0.04 + (y < -0.6 ? 0.08 : 0), z * 0.86 * sulco, 0.6, 0);
+  }
+  // sinais por último (o motor move estes pontos)
+  passeios.forEach(({ p }) => { const [x, y, z] = nos[p[0]]; ponto(o, x, y, z, 1, 1); });
+  return fim(o);
+}
+
+function moverNeural(t: number, k: number, out: Float32Array) {
+  const { nos, passeios, SALTOS } = NEURAL;
+  const s = passeios[k];
+  const pos = (t * s.vel + s.fase) % SALTOS, h = Math.floor(pos);
+  // anda rápido no meio da aresta e "pisca" ao chegar no nó
+  const f = pos - h, e = f < 0.5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2;
+  const A = nos[s.p[h]], B = nos[s.p[h + 1]];
+  out[0] = A[0] + (B[0] - A[0]) * e; out[1] = A[1] + (B[1] - A[1]) * e; out[2] = A[2] + (B[2] - A[2]) * e;
+}
+
 export const FORMAS: Record<string, Forma> = {
+  neural: { pontos: neural, sinais: NEURAL.SINAIS, mover: moverNeural, giro: 0.14, rotX: 0.15 },
   arroba: { pontos: arroba, balanco: 0.35 },
   simbolo: { pontos: simbolo, balanco: 0.18 },
   sites: { pontos: sites, rotX: 0.12, rotY: -0.22, balanco: 0.08 },

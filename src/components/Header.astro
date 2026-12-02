@@ -6,10 +6,6 @@ interface Props { variant?: 'dark' | 'light' }
 const { variant = 'dark' } = Astro.props;
 const path = Astro.url.pathname;
 const itens = [{ label: 'Início', href: '/' }, ...NAV];
-const fotos = [
-  { src: '/projetos/sonvi-dashboard.webp', alt: 'Painel do SONVI', href: '/projetos/#sistemas', rotulo: 'SONVI · Sistema' },
-  { src: '/projetos/head-14.webp', alt: 'Site da Head 14', href: '/projetos/#sites', rotulo: 'Head 14 · Site' },
-];
 const ativo = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 ---
 <header class:list={['header', variant === 'light' && 'header--light']} id="header">
@@ -40,13 +36,9 @@ const ativo = (href: string) => (href === '/' ? path === '/' : path.startsWith(h
           </li>
         ))}
       </ul>
-      <div class="fs-fotos">
-        {fotos.map((f, i) => (
-          <a class="fs-foto fs-rv-img" href={f.href} style={`--d:${(0.15 + i * 0.06).toFixed(2)}s`}>
-            <img src={f.src} alt={f.alt} loading="lazy" decoding="async" />
-            <span>{f.rotulo}</span>
-          </a>
-        ))}
+      <div class="fs-cx fs-rv-img" style="--d:.1s" aria-hidden="true">
+        <canvas id="cx-menu"></canvas>
+        <span class="fs-cx__tag">Rede neural · Astravox IA</span>
       </div>
     </div>
 
@@ -60,3 +52,32 @@ const ativo = (href: string) => (href === '/' ? path === '/' : path.startsWith(h
     </div>
   </div>
 </div>
+
+<script>
+  // Cérebro de partículas no menu: só existe e anima enquanto o menu está aberto.
+  import { Constelacao } from '../scripts/constelacao/motor';
+  import { FORMAS } from '../scripts/constelacao/formas';
+  const menu = document.getElementById('fs-menu');
+  const cv = document.getElementById('cx-menu') as HTMLCanvasElement | null;
+  let cerebro: Constelacao | null = null;
+  if (menu && cv && window.matchMedia('(min-width: 900px)').matches) {
+    new MutationObserver(() => {
+      const aberto = menu.classList.contains('is-open');
+      if (aberto && !cerebro) {
+        cerebro = new Constelacao(cv, {
+          quantidade: 6500,
+          formas: FORMAS,
+          inicial: 'neural',
+          interativo: true,
+          entrada: true,
+          tema: 'claro',
+          poeira: 0.22,
+          layout: (w, h) => ({ cx: w / 2, cy: h / 2, escala: Math.min(w * 0.46, h * 0.72) }),
+        });
+      } else if (cerebro) {
+        cerebro.definirPausa(!aberto);
+        if (aberto) cerebro.explodir(0.12);
+      }
+    }).observe(menu, { attributes: true, attributeFilter: ['class'] });
+  }
+</script>

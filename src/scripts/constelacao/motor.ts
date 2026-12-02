@@ -11,6 +11,9 @@ export type Forma = {
   giro?: number;
   /** Balanço suave em Y (radianos), para formas planas ganharem profundidade. */
   balanco?: number;
+  /** Sinais: os últimos `sinais` pontos da forma andam sozinhos; `mover` dá a posição do sinal k no tempo t. */
+  sinais?: number;
+  mover?: (t: number, k: number, out: Float32Array) => void;
 };
 
 export type Layout = (w: number, h: number) => { cx: number; cy: number; escala: number };
@@ -25,6 +28,8 @@ type Opcoes = {
   entrada?: boolean;
   /** Brilho máximo da poeira de fundo (0..1). */
   poeira?: number;
+  /** 'claro': pontos escuros sobre fundo claro (ex.: menu lima). Padrão: pontos claros sobre o preto. */
+  tema?: 'escuro' | 'claro';
 };
 
 const reduz = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,6 +48,12 @@ export class Constelacao {
   private alvo: Float32Array; // x, y, z, a, c
   private cor: Float32Array; // alpha e lima atuais (interpolados)
   private inicio: Float32Array; // quando cada partícula começa a ir para o novo alvo
+  private sinalDe = new Int32Array(0); // por partícula: índice do sinal que ela segue (-1 = nenhum)
+  private sinalCache = new Map<string, Int32Array>();
+  private tmp = new Float32Array(3);
+  /** Pausa forçada (ex.: menu fechado). */
+  pausado = false;
+  private ultimoSinalDe = new Int32Array(0);
   private seed: Float32Array;
   private buf: Float32Array; // sx, sy, tamanho, alpha, lima
   private cache = new Map<string, Float32Array>();
@@ -118,7 +129,8 @@ export class Constelacao {
     this.atual = nome;
     this.forma = f;
     let pts = this.cache.get(nome);
-    if (!pts) { pts = this.distribuir(f.pontos(this.n)); this.cache.set(nome, pts); }
+    if (!pts) { pts = this.distribuir(f.pontos(this.n), f.sinais ?? 0); this.cache.set(nome, pts); this.sinalCache.set(nome, this.ultimoSinalDe); }
+    this.sinalDe = f.sinais ? this.sinalCache.get(nome)! : new Int32Array(0);
     this.alvo.set(pts);
     const agora = this.t;
     for (let i = 0; i < this.n; i++) {
@@ -163,8 +175,10 @@ export class Constelacao {
   }
 
   /** Embaralha pontos da forma e completa com poeira até n partículas. */
-  private distribuir(src: Float32Array) {
+  private distribuir(src: Float32Array, sinais = 0) {
     const n = this.n, m = Math.min(src.length / 5, n);
+    const total = src.length / 5, primeiroSinal = total - sinais;
+    const sinalDe = new Int32Array(n).fill(-1);
     const idx = Array.from({ length: src.length / 5 }, (_, i) => i);
     for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(semente(i * 13 + 5) * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
     const out = new Float32Array(n * 5);
@@ -174,6 +188,7 @@ export class Constelacao {
       const i = ordem[k];
       if (k < m) {
         out.set(src.subarray(idx[k] * 5, idx[k] * 5 + 5), i * 5);
+        if (sinais && idx[k] >= primeiroSinal) sinalDe[i] = idx[k] - primeiroSinal;
       } else {
         const s = semente(k * 31 + 3), s2 = semente(k * 37 + 11), s3 = semente(k * 41 + 17);
         out[i * 5] = (s - 0.5) * 5.2;
@@ -183,6 +198,7 @@ export class Constelacao {
         out[i * 5 + 4] = semente(k * 47) > 0.97 ? 1 : 0;
       }
     }
+    this.ultimoSinalDe = sinalDe;
     return out;
   }
 
@@ -193,11 +209,13 @@ export class Constelacao {
         void main(){vec2 q=p/r*2.-1.;gl_Position=vec4(q.x,-q.y,0.,1.);gl_PointSize=s;va=a;vc=c;}`;
       const fs = `precision mediump float;varying float va;varying float vc;
         void main(){float d=length(gl_PointCoord-.5);float m=smoothstep(.5,.12,d);
-        vec3 col=mix(vec3(.9,.9,.95),vec3(.82,1.,.17),vc);float k=m*va;gl_FragColor=vec4(col*k,k);}`;
+        vec3 col=mix(C0,C1,vc*ANEL);float k=m*va;gl_FragColor=vec4(col*k,k);}`;
+      const claro = this.o.tema === 'claro';
+      const fsFinal = fs.replace('C0', claro ? 'vec3(.043,.043,.063)' : 'vec3(.9,.9,.95)').replace('C1', claro ? 'vec3(1.,1.,1.)' : 'vec3(.82,1.,.17)').replace('ANEL', claro ? 'step(d,.27)' : '1.');
       const sh = (t: number, src: string) => { const s = gl.createShader(t)!; gl.shaderSource(s, src); gl.compileShader(s); return s; };
       const p = gl.createProgram()!;
       gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
-      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fsFinal));
       gl.linkProgram(p);
       if (gl.getProgramParameter(p, gl.LINK_STATUS)) {
         this.gl = gl; this.prog = p;
@@ -212,7 +230,7 @@ export class Constelacao {
         });
         this.uRes = gl.getUniformLocation(p, 'r');
         gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE);
+        if (claro) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE);
         return;
       }
     }
@@ -230,8 +248,11 @@ export class Constelacao {
     if (this.gl) { this.gl.viewport(0, 0, this.w, this.h); this.gl.uniform2f(this.uRes, this.w, this.h); }
   }
 
+  /** Liga/desliga a animação por fora (ex.: só com o menu aberto). */
+  definirPausa(p: boolean) { this.pausado = p; this.ligar(); }
+
   private ligar() {
-    const deve = this.visivel && !document.hidden && !this.parado;
+    const deve = this.visivel && !document.hidden && !this.parado && !this.pausado;
     if (deve && !this.rodando) { this.rodando = true; this.ultimo = performance.now(); requestAnimationFrame(this.quadro); }
     else if (!deve) this.rodando = false;
     if (!deve && this.visivel) this.desenhar();
@@ -258,6 +279,16 @@ export class Constelacao {
     this.ry += (ryAlvo - this.ry) * Math.min(1, dt * 3);
     this.rx += (rxAlvo - this.rx) * Math.min(1, dt * 3);
     const { pos, vel, alvo, cor, inicio, seed } = this;
+    if (f.mover && this.sinalDe.length) {
+      const sd = this.sinalDe, tmp = this.tmp;
+      for (let i = 0; i < n; i++) {
+        if (sd[i] < 0) continue;
+        f.mover(this.t, sd[i], tmp);
+        alvo[i * 5] = tmp[0]; alvo[i * 5 + 1] = tmp[1]; alvo[i * 5 + 2] = tmp[2];
+        // sinal acompanha de perto: puxa a posição direto (sem mola)
+        if (this.t > inicio[i] + 1) { pos[i * 3] = tmp[0]; pos[i * 3 + 1] = tmp[1]; pos[i * 3 + 2] = tmp[2]; vel[i * 3] = vel[i * 3 + 1] = vel[i * 3 + 2] = 0; }
+      }
+    }
     for (let i = 0; i < n; i++) {
       const i3 = i * 3, i5 = i * 5;
       const ramp = this.t < inicio[i] ? 0 : Math.min(1, (this.t - inicio[i]) * 1.6);
@@ -305,7 +336,7 @@ export class Constelacao {
       }
       const o = i * 5;
       buf[o] = sx; buf[o + 1] = sy;
-      buf[o + 2] = base * p * (c > 0.5 ? 1.15 : 1) * (a < 0.4 ? 0.75 : 1.1);
+      buf[o + 2] = base * p * (c > 0.5 ? (this.o.tema === 'claro' ? 3.4 : 1.15) : 1) * (a < 0.4 ? 0.75 : 1.1);
       buf[o + 3] = a; buf[o + 4] = c;
     }
     if (this.gl) {
@@ -319,7 +350,7 @@ export class Constelacao {
       const ctx = this.ctx2d;
       ctx.clearRect(0, 0, this.w, this.h);
       for (const lima of [0, 1]) {
-        ctx.fillStyle = lima ? '#d1ff2b' : '#cdcdd8';
+        ctx.fillStyle = this.o.tema === 'claro' ? (lima ? '#ffffff' : '#0b0b10') : lima ? '#d1ff2b' : '#cdcdd8';
         for (let i = 0; i < n; i++) {
           const o = i * 5;
           if ((buf[o + 4] > 0.5 ? 1 : 0) !== lima) continue;
