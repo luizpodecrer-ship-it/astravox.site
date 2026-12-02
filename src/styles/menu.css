@@ -74,3 +74,6 @@
   .fs-rv, .fs-rv-img { opacity: 1; transform: none; }
   .fs-chars span { text-shadow: none; transform: none !important; }
 }
+
+/* Cabeçalho só com logo, "Fale conosco" e o botão do menu */
+.header.is-scrolled .nav, .header--solid .nav { max-width: 560px; }
