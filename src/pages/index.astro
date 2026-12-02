@@ -8,7 +8,7 @@ import '../styles/conceito.css';
 const title = 'Astravox | Agência de Criação de Sites, Apps e IA';
 const description = 'A Astravox cria sites, aplicativos, plataformas SaaS e soluções com inteligência artificial para empresas que querem crescer. Fale com a gente.';
 
-const palavras = ['sites', 'sistemas', 'aplicativos', 'portais', 'IA'];
+const palavras = ['inteligente', 'segura', 'sob medida', 'que escala'];
 const svc = (slug: string) => SERVICES.find((s) => s.slug === slug)!;
 const capitulos = [
   { forma: 'sites', rotulo: 'Sites', titulo: 'Presença que o Google encontra.', texto: 'Sites institucionais e landing pages que carregam rápido, explicam o que você vende em poucas linhas e já nascem com SEO técnico.', href: `/servicos/${svc('criacao-de-sites').slug}/`, link: 'Criação de sites' },
@@ -37,12 +37,12 @@ const contato = hasWhatsapp() ? { href: whatsappLink(), target: '_blank', rel: '
   <section class="cx-hero" aria-labelledby="hero-title">
     <canvas class="cx-canvas" id="cx-hero" aria-hidden="true"></canvas>
     <div class="cx-hero__in wrap">
-      <span class="tag tag--dark cx-in" style="--d:.1s">Agência digital · Cuiabá · MT</span>
+      <span class="tag tag--dark cx-in" style="--d:.1s">IA · Tecnologia · Segurança · Personalização</span>
       <h1 id="hero-title" class="cx-h1 cx-in" style="--d:.2s">
-        Criamos <span class="cx-rot" data-rot={palavras.join('|')} aria-hidden="true"></span><span class="cx-rot-txt">sites, sistemas, aplicativos, portais e soluções com IA</span><br />
-        que fazem sua<br />empresa crescer.
+        Tecnologia <span class="cx-rot" data-rot={palavras.join('|')} aria-hidden="true"></span><span class="cx-rot-txt">inteligente, segura e sob medida</span><br />
+        para sua empresa<br />ir mais longe.
       </h1>
-      <p class="cx-lead cx-in" style="--d:.35s">Do primeiro traço ao produto no ar: estratégia, design e código para empresas que querem crescer.</p>
+      <p class="cx-lead cx-in" style="--d:.35s">Sites, sistemas, aplicativos e soluções com inteligência artificial, com segurança de dados desde a primeira linha de código e personalizados para o jeito que o seu negócio funciona.</p>
       <div class="cx-ctas cx-in" style="--d:.5s">
         <a class="btn btn--accent" {...contato}>Iniciar um projeto <Icon name="arrow" class="arrow" /></a>
         <a class="btn btn--ghost-dark" href="/projetos/">Ver projetos</a>

@@ -4,7 +4,7 @@
  * Quando tiver prints reais dos projetos, troque por <Image /> do Astro (AVIF/WebP automático).
  */
 interface Props { kind: 'dash' | 'chat' | 'site' | 'phone' | 'ux' | 'brand'; hue?: number; dark?: boolean }
-const { kind, hue = 250, dark = false } = Astro.props;
+const { kind, hue = 250, dark = true } = Astro.props;
 const bg = dark
   ? `radial-gradient(120% 90% at 80% 0%, hsl(${hue} 70% 32% / .9), transparent 60%), radial-gradient(90% 80% at 0% 100%, hsl(${(hue + 40) % 360} 80% 45% / .45), transparent 60%), #111118`
   : `radial-gradient(120% 90% at 80% 0%, hsl(${hue} 90% 92%), transparent 60%), radial-gradient(90% 80% at 0% 100%, hsl(${(hue + 40) % 360} 90% 93%), transparent 60%), #f6f6f8`;

@@ -29,7 +29,7 @@ const values = [
         <span class="tag tag--light">No que acreditamos</span>
         <h2 class="h2" style="margin:22px 0 50px" data-split>Nossos valores</h2>
         <div class="cards">
-          {values.map(([t, d], i) => <div class="card" data-reveal style={`background:#fff;min-height:220px;--d:${i * .06}s`}><span style="font-family:var(--mono);color:var(--hot);font-size:12px">0{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}
+          {values.map(([t, d], i) => <div class="card" data-reveal style={`min-height:220px;--d:${i * .06}s`}><span style="font-family:var(--mono);color:var(--hot);font-size:12px">0{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}
         </div>
       </div>
     </div>

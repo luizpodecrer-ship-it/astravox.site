@@ -2,6 +2,7 @@
 import '@fontsource-variable/geist/wght.css';
 import '@fontsource-variable/geist-mono/wght.css';
 import '../styles/global.css';
+import '../styles/noite.css';
 import geistWoff2 from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
@@ -25,7 +26,7 @@ interface Props {
   tema?: string;
 }
 
-const { title, description, image = '/og/astravox-og.png', schema = [], breadcrumb, headerVariant = 'dark', noindex = false, tema } = Astro.props;
+const { title, description, image = '/og/astravox-og.png', schema = [], breadcrumb, headerVariant = 'dark', noindex = false, tema = 'noite' } = Astro.props;
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
 const ogImage = new URL(image, SITE.url).href;
 const orgId = `${SITE.url}/#org`;
@@ -43,7 +44,6 @@ const graph: Record<string, unknown>[] = [
     description: SITE.description,
     ...(SITE.foundingYear && { foundingDate: String(SITE.foundingYear) }),
     ...(SITE.email && { email: SITE.email }),
-    ...(SITE.phone && { telephone: SITE.phone }),
     address: {
       '@type': 'PostalAddress',
       ...(SITE.address.street && { streetAddress: SITE.address.street }),
@@ -54,7 +54,7 @@ const graph: Record<string, unknown>[] = [
     },
     areaServed: SITE.areaServed,
     knowsAbout: ['Criação de sites', 'Desenvolvimento de aplicativos', 'SaaS', 'Dashboards', 'Inteligência artificial', 'UX/UI design', 'SEO técnico', 'Design system'],
-    contactPoint: { '@type': 'ContactPoint', contactType: 'sales', url: `${SITE.url}/contato/`, ...(SITE.email && { email: SITE.email }), ...(SITE.phone && { telephone: SITE.phone }), availableLanguage: ['Portuguese'] },
+    contactPoint: { '@type': 'ContactPoint', contactType: 'sales', url: `${SITE.url}/contato/`, ...(SITE.email && { email: SITE.email }), availableLanguage: ['Portuguese'] },
     ...(sameAs.length && { sameAs }),
   },
   {
@@ -97,7 +97,7 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': grap
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
-    <meta name="theme-color" content="#0b0b10" />
+    <meta name="theme-color" content="#050507" />
     <meta name="color-scheme" content={tema === 'noite' ? 'dark' : 'light'} />
     <meta name="format-detection" content="telephone=no" />
     <meta name="author" content={SITE.name} />
@@ -131,7 +131,7 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': grap
   </head>
   <body>
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
-    <Header variant={headerVariant} />
+    <Header variant={tema === 'noite' ? 'dark' : headerVariant} />
     <main id="conteudo">
       <slot />
     </main>

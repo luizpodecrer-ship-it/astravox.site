@@ -19,7 +19,7 @@ ${CASES.length ? `## Cases\n${CASES.map((c) => `- ${c.title} (${c.category}): ${
 ${FAQ.map((f) => `- ${f.q} ${f.a}`).join('\n')}
 
 ## Contato
-${SITE.email ? `- E-mail: ${SITE.email}\n` : ''}${SITE.whatsappDisplay ? `- WhatsApp: ${SITE.whatsappDisplay}\n` : ''}- Página de contato: ${SITE.url}/contato/
+${SITE.email ? `- E-mail: ${SITE.email}\n` : ''}${SITE.whatsapp ? `- WhatsApp: botão "Conversar agora" em ${SITE.url}/contato/\n` : ''}- Página de contato: ${SITE.url}/contato/
 `;
   return new Response(t, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 };
