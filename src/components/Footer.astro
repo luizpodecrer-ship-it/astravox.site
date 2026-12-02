@@ -3,11 +3,8 @@ import Logo from './Logo.astro';
 import Icon from './Icon.astro';
 import { SITE, SERVICES, MENU as NAV, whatsappLink, hasWhatsapp } from '../data/site';
 const year = new Date().getFullYear();
-const socials = [
-  ['Instagram', SITE.social.instagram], ['LinkedIn', SITE.social.linkedin],
-  ['Behance', SITE.social.behance], ['YouTube', SITE.social.youtube],
-  ['Perfil no Google', SITE.social.google],
-].filter(([, u]) => u);
+// Redes no rodapé: só o Instagram (os demais perfis seguem nos dados para o Google).
+const socials = [['Instagram', SITE.social.instagram, 'ig', '@astravoxdigital']].filter(([, u]) => u);
 ---
 <footer class="footer">
   <div class="wrap">
@@ -45,7 +42,7 @@ const socials = [
         <div>
           <h3>Redes</h3>
           <ul role="list">
-            {socials.map(([n, u]) => <li><a href={u} target="_blank" rel="noopener me">{n}</a></li>)}
+            {socials.map(([n, u, ic, h]) => <li><a class="social-link" href={u} target="_blank" rel="noopener me" aria-label={`${n} da Astravox (${h})`}><span class="social-ic"><Icon name={ic} /></span>{h}</a></li>)}
           </ul>
         </div>
       )}

@@ -30,7 +30,7 @@ export const SITE = {
   responseTime: 'Respondemos em até 1 dia útil',
   calendarUrl: '', // TODO: link do Calendly/Cal.com, se tiver
   social: {
-    instagram: '', // TODO
+    instagram: 'https://www.instagram.com/astravoxdigital/',
     linkedin: '', // TODO
     behance: '', // TODO
     youtube: '', // TODO

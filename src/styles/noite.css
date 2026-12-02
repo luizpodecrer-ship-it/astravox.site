@@ -91,3 +91,9 @@ html.noite .nav .btn { --bg: var(--lime); --fg: var(--ink); }
 /* WhatsApp sem expor o número */
 .wa-link { display: inline-flex; align-items: center; gap: 8px; }
 .wa-link svg { width: 18px; height: 18px; color: #25d366; }
+
+/* Rede social no rodapé */
+.social-link { display: inline-flex; align-items: center; gap: 10px; }
+.social-ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.14); transition: background .25s, color .25s, border-color .25s; }
+.social-ic svg { width: 16px; height: 16px; }
+.social-link:hover .social-ic { background: var(--lime); color: var(--ink); border-color: var(--lime); }
