@@ -30,6 +30,8 @@ export const SEGMENTOS = [
   { id: 'ia', nome: 'IA e automação' },
 ];
 
+// ORDEM: o projeto mais recente vem SEMPRE primeiro. Novos projetos entram no topo desta lista;
+// o primeiro aparece em destaque (cartão largo) em /projetos/ e abre a lista da página inicial.
 export const PROJETOS: Projeto[] = [
   {
     segs: ['sites'], titulo: 'Gato Mia Pizza Bar', cliente: 'Gato Mia Pizzaria · Cuiabá/MT',
