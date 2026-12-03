@@ -32,6 +32,11 @@ export const SEGMENTOS = [
 
 export const PROJETOS: Projeto[] = [
   {
+    segs: ['sites'], titulo: 'Gato Mia Pizza Bar', cliente: 'Gato Mia Pizzaria · Cuiabá/MT',
+    texto: 'Novo site da pizzaria eleita três vezes a melhor pizza de Cuiabá pela Veja Comer & Beber: as duas unidades, Espaço Kids, eventos, cardápio, delivery e reserva de mesa.',
+    entregas: ['Site institucional', 'Cardápio e delivery', 'Reserva de mesa'], url: 'https://www.gatomiapizzaria.com.br', imagem: '/projetos/gato-mia-pizzaria.webp',
+  },
+  {
     segs: ['sites'], titulo: 'Head 14', cliente: 'Head 14 · Cuiabá/MT',
     texto: 'Site institucional da empresa de Business & Marketing: vendas de mídia em rádio, OOH, DOOH e mídias sociais, e consultoria para veículos de comunicação.',
     entregas: ['Site institucional', 'Blog', 'SEO'], url: 'https://www.head14.com.br', imagem: '/projetos/head-14.webp',

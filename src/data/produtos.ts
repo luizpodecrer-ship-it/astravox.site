@@ -199,6 +199,30 @@ export const PRODUTOS: Produto[] = [
     observacao: 'Valores não incluem custos de infraestrutura em nuvem e licenças de terceiros.',
   },
   {
+    id: 'reservas',
+    nome: 'Sistema de reservas',
+    titulo: 'Sistema de reservas on-line',
+    subtitulo: 'Reservas de mesas, horários ou espaços pelo celular, com confirmação automática e agenda organizada.',
+    necessidade: 'um jeito simples de receber e organizar reservas on-line',
+    entrega: 'o sistema de reservas',
+    objetivos: ['Receber reservas 24 horas por dia, sem depender do telefone', 'Organizar a agenda e a ocupação em um só painel', 'Reduzir faltas com confirmação e lembrete automáticos'],
+    sugestoes: ['Confirmar a reserva pelo WhatsApp', 'Bloquear datas e horários especiais', 'Receber reservas para eventos e grupos', 'Ver relatórios de ocupação'],
+    escopo: [
+      { titulo: 'Página de reserva', descricao: 'O cliente escolhe data, horário e número de pessoas pelo celular, com a identidade da empresa.' },
+      { titulo: 'Painel de reservas', descricao: 'Agenda do dia, confirmação, cancelamento e lista de espera para a equipe.' },
+      { titulo: 'Confirmação e lembrete', descricao: 'Mensagens automáticas de confirmação e lembrete antes do horário.' },
+      { titulo: 'Regras de funcionamento', descricao: 'Horários, capacidade, unidades e datas bloqueadas configuráveis.' },
+    ],
+    cronograma: [
+      { titulo: 'Briefing e regras de reserva', dias: 3 },
+      { titulo: 'Design das telas', dias: 4 },
+      { titulo: 'Desenvolvimento e painel', dias: 12 },
+      { titulo: 'Testes com a equipe e lançamento', dias: 3 },
+    ],
+    investimento: [{ descricao: 'Desenvolvimento do sistema de reservas', valor: 0 }],
+    observacao: 'Valores não incluem custos de infraestrutura em nuvem e de envio de mensagens.',
+  },
+  {
     id: 'app',
     nome: 'Aplicativo',
     titulo: 'Aplicativo mobile',
@@ -299,6 +323,10 @@ export const RESUMO: Record<string, { texto: string; inclui: string[] }> = {
   sistema: {
     texto: 'Um sistema sob medida para organizar a operação de {empresa} em um só lugar, com os números do negócio na tela e menos retrabalho.',
     inclui: ['Protótipo aprovado antes', 'Painel e cadastros', 'Usuários e permissões', 'Nuvem com backup'],
+  },
+  reservas: {
+    texto: 'Um sistema para {empresa} receber reservas on-line a qualquer hora, com confirmação automática e a agenda do dia organizada em um só painel.',
+    inclui: ['Reserva pelo celular', 'Painel de reservas', 'Confirmação e lembrete', 'Horários e capacidade'],
   },
   app: {
     texto: 'O aplicativo de {empresa} no celular do cliente, para iOS e Android, publicado na App Store e no Google Play.',
