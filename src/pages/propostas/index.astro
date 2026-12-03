@@ -79,10 +79,15 @@ import Logo from '../../components/Logo.astro';
       <div class="ad-toolbar__actions">
         <button class="btn btn--ghost btn--sm" id="view" type="button" title="Ver a proposta como o cliente verá, antes de salvar"><svg class="ad-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Visualizar</button>
         <button class="btn btn--sm ad-save-btn" id="save" type="button" title="Salvar (Ctrl/⌘ + S)">Salvar</button>
-        <button class="btn btn--accent btn--sm" id="send-wa" type="button">Enviar no WhatsApp</button>
-        <button class="btn btn--ghost btn--sm" id="send-mail" type="button">Enviar por e-mail</button>
-        <button class="btn btn--ghost btn--sm" id="copy-link" type="button">Copiar link</button>
-        <a class="btn btn--ghost btn--sm" id="open-client" target="_blank" rel="noopener" title="Abrir como o cliente vê">Ver ↗</a>
+        <details class="ad-send" id="send-menu">
+          <summary class="btn btn--accent btn--sm">Enviar ao cliente ▾</summary>
+          <div class="ad-send__menu">
+            <button type="button" id="send-wa">WhatsApp</button>
+            <button type="button" id="send-mail">E-mail</button>
+            <button type="button" id="copy-link">Copiar link</button>
+            <a id="open-client" target="_blank" rel="noopener">Abrir link do cliente ↗</a>
+          </div>
+        </details>
         <button class="btn btn--ghost btn--sm ad-del" id="delete-top" type="button" title="Excluir esta proposta">Excluir</button>
       </div>
       <div class="ad-tabs" role="tablist">
@@ -94,10 +99,15 @@ import Logo from '../../components/Logo.astro';
       <form class="ad-form" id="editor-form" autocomplete="off">
         <div class="ad-info-row"><p class="ad-info" id="views-info"></p><button class="btn btn--accent btn--sm" id="ask-review" type="button" hidden>★ Pedir avaliação no Google</button></div>
 
-        <p class="ad-group">Antes de começar</p>
+        <div class="ad-legado" id="legado" hidden>
+          <strong>Proposta no formato antigo</strong>
+          <p>O cliente continua vendo esta proposta como foi enviada. Para editar, converta para o formato novo: os produtos viram entregas e os valores são mantidos. Objetivos, escopo e cronograma em etapas deixam de aparecer.</p>
+          <button class="btn btn--accent btn--sm" type="button" id="converter">Converter para o formato novo</button>
+        </div>
 
+        <div id="form-v2">
         <section class="ad-step" data-sec="capa">
-          <h2>Cliente</h2>
+          <h2><span class="ad-n">1</span> Cliente</h2>
           <div class="row2 row2--client">
             <div class="field"><label for="c-nome">Nome</label><input id="c-nome" data-path="cliente.nome" placeholder="Maria Souza" /></div>
             <div class="field"><label for="c-emp">Empresa</label><input id="c-emp" data-path="cliente.empresa" placeholder="Clínica Bem-Estar" /></div>
@@ -106,66 +116,43 @@ import Logo from '../../components/Logo.astro';
           </div>
         </section>
 
-        <section class="ad-step" data-sec="capa">
-          <h2>Produtos</h2>
-          <p class="ad-hint">Escolha um ou mais. Objetivos, escopo, cronograma e investimento são preenchidos e você ajusta.</p>
+        <section class="ad-step" data-sec="entregas">
+          <h2><span class="ad-n">2</span> Produtos</h2>
+          <p class="ad-hint">Escolha o que entra na proposta. Cada produto abre uma caixa: escreva sobre ele ou peça para a IA escrever.</p>
           <div class="ad-products" id="products"></div>
+          <div class="ad-entregas" id="entregas"></div>
+          <button class="ad-add" type="button" id="add-entrega">+ Entrega personalizada</button>
         </section>
 
         <section class="ad-step" data-sec="capa">
-          <h2>Capa</h2>
+          <h2><span class="ad-n">3</span> Capa</h2>
+          <p class="ad-hint">O título é sugerido a partir dos produtos e do cliente até você editar.</p>
           <div class="field"><label for="f-titulo">Título</label><input id="f-titulo" data-path="titulo" /></div>
-          <div class="field"><label for="f-sub">Subtítulo</label><input id="f-sub" data-path="subtitulo" /></div>
+          <div class="field"><label for="f-sub">Subtítulo <span class="ad-opt">opcional</span></label><input id="f-sub" data-path="subtitulo" placeholder="Uma frase curta (pode deixar em branco)" /></div>
           <div class="row2 row2--client">
             <div class="field"><label for="f-data">Data</label><input id="f-data" type="date" data-path="data" /></div>
-            <div class="field"><label for="f-val">Validade (dias)</label><input id="f-val" type="number" min="0" max="365" data-path="validadeDias" /></div>
+            <div class="field"><label for="f-val">Válida por (dias)</label><input id="f-val" type="number" min="0" max="365" data-path="validadeDias" /></div>
           </div>
         </section>
 
-        <p class="ad-group">Conteúdo da proposta <span>na mesma ordem e numeração que o cliente vê</span></p>
-
         <section class="ad-step ad-intro" data-sec="intro">
-          <h2><span class="ad-num" data-num="intro"></span> Introdução <small class="ad-off" data-off="intro">vazia: não aparece na proposta</small></h2>
-          <p class="ad-hint"><span id="intro-auto">O texto sugerido usa o nome, a empresa e os produtos, e se atualiza até você editar.</span><button type="button" class="ad-link" id="intro-reset" hidden>Usar texto sugerido</button></p>
-          <div class="field"><label for="f-intro" class="sr-only">Introdução</label><textarea id="f-intro" data-path="introducao" rows="5"></textarea></div>
-        </section>
-
-        <section class="ad-step" data-sec="objetivos">
-          <h2><span class="ad-num" data-num="objetivos"></span> Objetivos <small class="ad-off" data-off="objetivos">vazio: não aparece na proposta</small></h2>
-          <div class="ad-rows" data-list="objetivos"></div>
-          <div class="ad-suggest" id="suggestions"></div>
-          <button class="ad-add" type="button" data-add="objetivos">+ Escrever objetivo</button>
-        </section>
-
-        <section class="ad-step" data-sec="escopo">
-          <h2><span class="ad-num" data-num="escopo"></span> Escopo <small class="ad-off" data-off="escopo">vazio: não aparece na proposta</small></h2>
-          <div class="ad-rows" data-list="escopo"></div>
-          <button class="ad-add" type="button" data-add="escopo">+ Item de escopo</button>
-        </section>
-
-        <section class="ad-step" data-sec="cronograma">
-          <h2><span class="ad-num" data-num="cronograma"></span> Cronograma <small class="ad-off" data-off="cronograma">vazio: não aparece na proposta</small></h2>
-          <div class="ad-rows" data-list="cronograma"></div>
-          <div class="ad-total-row"><button class="ad-add" type="button" data-add="cronograma">+ Etapa</button><span class="ad-total" id="total-dias"></span></div>
+          <h2><span class="ad-n">4</span> Introdução</h2>
+          <p class="ad-hint"><span id="intro-auto">Duas ou três linhas. O texto sugerido usa a empresa e os produtos, e se atualiza até você editar.</span><button type="button" class="ad-link" id="intro-reset" hidden>Usar texto sugerido</button></p>
+          <div class="ad-ia-row"><button type="button" class="ad-ia" id="intro-ia">Reescrever com IA</button><span class="ad-ia-msg" id="intro-ia-msg" role="status"></span></div>
+          <div class="field"><label for="f-intro" class="sr-only">Introdução</label><textarea id="f-intro" data-path="introducao" rows="4"></textarea></div>
         </section>
 
         <section class="ad-step" data-sec="investimento">
-          <h2><span class="ad-num" data-num="investimento"></span> Investimento <small class="ad-off" data-off="investimento">vazio: não aparece na proposta</small></h2>
-          <div class="ad-rows" data-list="investimento.itens"></div>
-          <button class="ad-add" type="button" data-add="investimento.itens">+ Item com valor</button>
-          <div class="ad-total-row"><span class="ad-total" id="total"></span><label class="ad-check"><input type="checkbox" data-path="investimento.mostrarTotal" /> Mostrar total</label></div>
-          <div class="field"><label for="f-obs">Observação (aparece abaixo dos valores)</label><textarea id="f-obs" data-path="investimento.observacao" rows="2" placeholder="Ex.: Valores não incluem hospedagem e domínio."></textarea></div>
+          <h2><span class="ad-n">5</span> Valores e pagamento</h2>
+          <div class="ad-total-box"><span>Total da proposta</span><strong id="total">R$ 0,00</strong><label class="ad-check"><input type="checkbox" data-path="investimento.mostrarTotal" /> Mostrar total ao cliente</label></div>
+          <div class="field"><label>Condições de pagamento</label>
+            <div class="ad-pag-chips" id="pag-chips"></div>
+            <textarea id="f-pag" data-path="pagamento" rows="2" placeholder="Ex.: 50% na assinatura e 50% na entrega."></textarea>
+          </div>
+          <div class="field"><label for="f-obs">Observação <span class="ad-opt">opcional</span></label><textarea id="f-obs" data-path="investimento.observacao" rows="2" placeholder="Ex.: Valores não incluem hospedagem e domínio."></textarea></div>
+          <div class="field"><label for="f-prox">Próximos passos <span class="ad-opt">aparece no aceite</span></label><textarea id="f-prox" data-path="proximosPassos" rows="2"></textarea></div>
         </section>
-
-        <section class="ad-step" data-sec="pagamento">
-          <h2><span class="ad-num" data-num="pagamento"></span> Condições de pagamento <small class="ad-off" data-off="pagamento">vazio: não aparece na proposta</small></h2>
-          <div class="field"><label for="f-pag" class="sr-only">Condições de pagamento</label><textarea id="f-pag" data-path="pagamento" rows="3" placeholder="Ex.: Entrada de 50% na aprovação e 50% na entrega. Pix ou boleto."></textarea></div>
-        </section>
-
-        <section class="ad-step" data-sec="proximos">
-          <h2><span class="ad-num" data-num="proximos"></span> Próximos passos <small class="ad-off" data-off="proximos">vazio: não aparece na proposta</small></h2>
-          <div class="field"><label for="f-prox" class="sr-only">Próximos passos</label><textarea id="f-prox" data-path="proximosPassos" rows="3"></textarea></div>
-        </section>
+        </div>
 
         <p class="ad-group">Uso interno <span>o cliente não vê estes campos</span></p>
 
@@ -427,6 +414,52 @@ import Logo from '../../components/Logo.astro';
   .ad-step.is-current::before { content: ''; position: absolute; left: -16px; top: 4px; bottom: 18px; width: 3px; border-radius: 3px; background: var(--lime); }
   .ad-preview .pp-section.is-current { box-shadow: inset 4px 0 0 var(--lime); background: linear-gradient(90deg, rgba(209,255,43,.12), rgba(209,255,43,0) 55%); }
   .ad-ico { width: 16px; height: 16px; flex: none; }
+  /* ---------- Formato novo: caixa por produto, IA, envio ---------- */
+  .ad-opt { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .ad-entregas { display: grid; gap: 12px; }
+  .ad-entrega { border: 1px solid var(--line); border-radius: 16px; background: #fff; overflow: hidden; animation: ad-abre .35s var(--ease); }
+  @keyframes ad-abre { from { opacity: 0; transform: translateY(-6px); } }
+  .ad-entrega__head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; background: var(--soft); border-bottom: 1px solid var(--line); }
+  .ad-entrega__head input { flex: 1; border: 0; background: transparent; font-size: 17px; font-weight: 600; letter-spacing: -.02em; padding: 4px 0; }
+  .ad-entrega__head input:focus { box-shadow: none; outline: none; border-bottom: 2px solid var(--lime); }
+  .ad-entrega__body { padding: 14px 16px 16px; display: grid; gap: 12px; }
+  .ad-entrega__row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+  .ad-entrega__row .field { min-width: 160px; }
+  .ad-mini-label { font-size: 13px; font-weight: 600; }
+  .ad-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ad-tag { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 11px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); font-size: 13px; }
+  .ad-tag button { border: 0; background: none; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; color: var(--muted); cursor: pointer; }
+  .ad-tag button:hover { background: #fff; color: #b3261e; }
+  .ad-tag-new { border: 1px dashed #bdbdc8; border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 13px; width: 160px; background: #fff; }
+  .ad-ia-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ad-ia, .ad-ia-alt { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 999px; cursor: pointer; border: 1px solid var(--ink); }
+  .ad-ia { background: var(--ink); color: #fff; }
+  .ad-ia::before { content: '✦ '; color: var(--lime); }
+  .ad-ia:disabled { opacity: .55; cursor: progress; }
+  .ad-ia-alt { background: #fff; color: var(--ink); border-color: var(--line); }
+  .ad-ia-msg { font-size: 12.5px; color: var(--muted); }
+  .ad-ia-msg.is-err { color: #b3261e; }
+  .ad-x { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 8px; border-radius: 8px; }
+  .ad-x:hover { color: #b3261e; background: #fff; }
+  .ad-money { width: 160px; }
+  .ad-entrega textarea, .ad-entrega .ad-money { font: inherit; font-size: 15px; line-height: 1.5; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); width: 100%; resize: vertical; }
+  .ad-entrega .ad-money { width: 170px; }
+  .ad-entrega textarea:focus, .ad-entrega .ad-money:focus, .ad-tag-new:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(209,255,43,.55); }
+  .ad-total-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; background: var(--ink); color: #fff; border-radius: 14px; padding: 14px 18px; }
+  .ad-total-box span { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #a0a0ae; }
+  .ad-total-box strong { font-size: 22px; color: var(--lime); letter-spacing: -.02em; margin-right: auto; }
+  .ad-total-box .ad-check { color: #d4d4dc; font-size: 13px; }
+  .ad-pag-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .ad-pag-chips button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  .ad-pag-chips button[aria-pressed='true'] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .ad-legado { border: 1px solid #e9c46a; background: #fff8e1; border-radius: 14px; padding: 16px 18px; display: grid; gap: 8px; justify-items: start; }
+  .ad-legado p { font-size: 14px; color: #5b4a12; }
+  .ad-send { position: relative; }
+  .ad-send summary { list-style: none; cursor: pointer; }
+  .ad-send summary::-webkit-details-marker { display: none; }
+  .ad-send__menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 40px -18px rgba(0,0,0,.35); padding: 6px; display: grid; min-width: 210px; }
+  .ad-send__menu button, .ad-send__menu a { text-align: left; font: inherit; font-size: 14px; padding: 10px 12px; border-radius: 9px; border: 0; background: none; cursor: pointer; color: var(--ink); }
+  .ad-send__menu button:hover, .ad-send__menu a:hover { background: var(--soft); }
 </style>
 
 <script>

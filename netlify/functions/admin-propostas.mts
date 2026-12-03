@@ -39,7 +39,7 @@ export default async (req: Request, context: Context) => {
         let p = blank();
         if (validId(body?.duplicarDe)) {
           const src = (await db.get(body.duplicarDe, { type: 'json' })) as Proposta | null;
-          if (src) p = { ...sanitize(normalize(src), p), id: p.id, status: 'rascunho', aceite: null, titulo: `${src.titulo} (cópia)`, criadaEm: p.criadaEm };
+          if (src) p = { ...sanitize(normalize(src), p), versao: src.versao, id: p.id, status: 'rascunho', aceite: null, titulo: `${src.titulo} (cópia)`, criadaEm: p.criadaEm };
         }
         await db.setJSON(p.id, p, { onlyIfNew: true });
         return json(p, 201);

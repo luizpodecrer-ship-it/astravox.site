@@ -1,9 +1,9 @@
 // Painel de propostas: login, lista e editor com salvamento automático e prévia ao vivo.
-import { renderProposta, brl, diasTxt, totalDias, numeracao, h, type Proposta, type SecKey } from './render';
-import { PRODUTOS, type Produto } from '../../data/produtos';
+import { renderProposta, brl, diasTxt, h, totalValor, totalPrazo, juntar, primeirosNomes, type Proposta, type Entrega } from './render';
+import { PRODUTOS, RESUMO, type Produto } from '../../data/produtos';
 import { SITE } from '../../data/site';
 
-type Prop = Proposta & { cliente: Proposta['cliente'] & { whatsapp: string; email: string }; produtos: string[]; notasInternas: string };
+type Prop = Proposta & { cliente: Proposta['cliente'] & { whatsapp: string; email: string }; produtos: string[]; notasInternas: string; entregas: Entrega[] };
 type Resumo = Pick<Proposta, 'id' | 'titulo' | 'status' | 'atualizadaEm' | 'aceite'> & {
   cliente: Prop['cliente'];
   produtos: string[];
@@ -228,9 +228,11 @@ const contrair = (t: string) => t.replace(/^o\s/i, 'do ').replace(/^a\s/i, 'da '
 
 /** "desenvolvimento do novo site institucional da CBN" (a partir dos produtos e da empresa). */
 function projetoTxt(p: Prop) {
-  const prods = PRODUTOS.filter((x) => (p.produtos ?? []).includes(x.id));
+  const prods = p.versao === 2
+    ? (p.entregas ?? []).map((e) => PRODUTOS.find((x) => x.id === e.produto)?.entrega ?? e.nome.trim().toLowerCase()).filter(Boolean)
+    : PRODUTOS.filter((x) => (p.produtos ?? []).includes(x.id)).map((x) => x.entrega);
   const titulo = p.titulo.trim();
-  const oque = prods.length ? juntar(prods.map((x) => contrair(x.entrega))) : DEFAULT_TITLES.includes(titulo) ? 'do projeto' : `do projeto “${titulo}”`;
+  const oque = prods.length ? juntar(prods.map(contrair)) : DEFAULT_TITLES.includes(titulo) ? 'do projeto' : `do projeto “${titulo}”`;
   const empresa = p.cliente.empresa.trim();
   return `desenvolvimento ${oque}${empresa ? ` da ${empresa}` : ''}`;
 }
@@ -270,9 +272,11 @@ $('send-mail').addEventListener('click', async () => {
 $('copy-link').addEventListener('click', () => current && copyLink(current.id, current.status));
 
 /* ================= EDITOR ================= */
+// Formato novo: Cliente → Produtos (uma caixa por entrega) → Capa → Introdução → Valores e pagamento.
 let current: (Prop & { visualizacoes?: Resumo['visualizacoes'] }) | null = null;
 let dirty = false;
 let saving: Promise<void> | null = null;
+let autoSaveTimer: number | undefined;
 const form = $<HTMLFormElement>('editor-form');
 const preview = $('preview');
 const saveBtn = $<HTMLButtonElement>('save');
@@ -285,21 +289,12 @@ function setPath(obj: any, path: string, value: unknown) {
   keys.reduce((o, k) => o[k], obj)[last] = value;
 }
 
-type Field = { key?: string; placeholder: string; type?: 'text' | 'area' | 'money' | 'days'; short?: boolean };
-type ListDef = { blank: () => any; fields: Field[] };
-const LISTS: Record<string, ListDef> = {
-  objetivos: { blank: () => '', fields: [{ placeholder: 'Objetivo' }] },
-  escopo: { blank: () => ({ titulo: '', descricao: '' }), fields: [{ key: 'titulo', placeholder: 'Item' }, { key: 'descricao', placeholder: 'Descrição (opcional)', type: 'area' }] },
-  cronograma: { blank: () => ({ titulo: '', dias: 1 }), fields: [{ key: 'titulo', placeholder: 'Etapa' }, { key: 'dias', placeholder: 'Dias', type: 'days' }] },
-  'investimento.itens': { blank: () => ({ descricao: '', valor: 0 }), fields: [{ key: 'descricao', placeholder: 'Descrição' }, { key: 'valor', placeholder: 'R$ 0,00', type: 'money', short: true }] },
-};
-
 function autoGrow(el: HTMLTextAreaElement) {
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight + 2}px`;
 }
 
-/** Contador de dias: [ − ] 2 dias [ + ] */
+/** Contador de dias: [ − ] 10 dias [ + ] */
 function daysStepper(get: () => number, set: (n: number) => void) {
   const out = h('output', { class: 'ad-days__value', 'aria-live': 'polite' });
   const show = () => { out.textContent = diasTxt(get()); minus.disabled = get() <= 0; };
@@ -308,201 +303,70 @@ function daysStepper(get: () => number, set: (n: number) => void) {
   minus.addEventListener('click', () => { set(Math.max(0, get() - 1)); show(); });
   plus.addEventListener('click', () => { set(Math.min(365, get() + 1)); show(); });
   show();
-  return h('div', { class: 'ad-days', role: 'group', 'aria-label': 'Dias da etapa' }, minus, out, plus);
+  return h('div', { class: 'ad-days', role: 'group', 'aria-label': 'Prazo em dias' }, minus, out, plus);
 }
 
-/** Reordenar arrastando pela alça (mouse e toque); com a alça em foco, ↑/↓ do teclado também movem. */
-function makeDraggable(handle: HTMLElement, row: HTMLElement, wrap: Element, arr: any[], path: string, index: number) {
-  const move = (to: number) => {
-    if (to < 0 || to >= arr.length || to === index) return;
-    const [item] = arr.splice(index, 1);
-    arr.splice(to, 0, item);
-    renderList(path);
-    changed();
-    (wrap.querySelectorAll<HTMLElement>('.ad-handle')[to])?.focus();
-  };
-  handle.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowUp') { e.preventDefault(); move(index - 1); }
-    if (e.key === 'ArrowDown') { e.preventDefault(); move(index + 1); }
-  });
-  handle.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    row.classList.add('is-dragging');
-    const rows = () => [...wrap.querySelectorAll<HTMLElement>(':scope > .ad-row')];
-    // Acompanha o ponteiro pela página inteira: mover a linha no DOM não pode interromper o arraste.
-    const onMove = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId) return;
-      ev.preventDefault();
-      const others = rows().filter((r) => r !== row);
-      const after = others.find((r) => { const bx = r.getBoundingClientRect(); return ev.clientY < bx.top + bx.height / 2; }) ?? null;
-      if (row.nextElementSibling !== after || (after === null && wrap.lastElementChild !== row)) wrap.insertBefore(row, after);
-    };
-    const onUp = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId) return;
-      document.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerup', onUp);
-      document.removeEventListener('pointercancel', onUp);
-      row.classList.remove('is-dragging');
-      const to = rows().indexOf(row);
-      if (to !== index) move(to); else renderList(path);
-    };
-    document.addEventListener('pointermove', onMove, { passive: false });
-    document.addEventListener('pointerup', onUp);
-    document.addEventListener('pointercancel', onUp);
-  });
-}
-
-function renderList(path: string) {
-  const def = LISTS[path];
-  const arr: any[] = getPath(current, path);
-  const wrap = form.querySelector(`[data-list="${path}"]`)!;
-  wrap.replaceChildren(
-    ...arr.map((item, i) => {
-      const line = h('div', { class: 'ad-row__line' });
-      const fields = h('div', { class: 'ad-row__fields' }, line);
-      for (const f of def.fields) {
-        const value = f.key ? item[f.key] : item;
-        if (f.type === 'days') {
-          line.append(daysStepper(() => arr[i][f.key!] || 0, (n) => { arr[i][f.key!] = n; changed(); }));
-          continue;
-        }
-        let el: HTMLInputElement | HTMLTextAreaElement;
-        if (f.type === 'area') { el = h('textarea', { rows: '2', placeholder: f.placeholder, 'aria-label': f.placeholder }) as HTMLTextAreaElement; el.value = value ?? ''; fields.append(el); }
-        else {
-          el = f.short
-            ? (h('input', { placeholder: f.placeholder, 'aria-label': f.placeholder, class: 'short', inputmode: f.type === 'money' ? 'decimal' : undefined }) as HTMLInputElement)
-            : (h('textarea', { rows: '1', class: 'grow', placeholder: f.placeholder, 'aria-label': f.placeholder }) as HTMLTextAreaElement);
-          el.value = f.type === 'money' ? (value ? Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '') : value ?? '';
-          line.append(el);
-        }
-        el.addEventListener('input', () => {
-          if (el instanceof HTMLTextAreaElement) autoGrow(el);
-          let v: any = el.value;
-          if (f.type === 'money') { const n = parseFloat(v.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')); v = Number.isFinite(n) ? n : 0; }
-          if (f.key) arr[i][f.key] = v; else arr[i] = v;
-          changed();
-        });
-      }
-      const row = h('div', { class: 'ad-row' });
-      const handle = h('button', { type: 'button', class: 'ad-handle', title: 'Arraste para reordenar', 'aria-label': `Reordenar item ${i + 1} (use ↑ e ↓)` }, '⠿');
-      const del = h('button', { type: 'button', class: 'ad-del-item', title: 'Remover', 'aria-label': 'Remover item' }, '✕');
-      del.addEventListener('click', () => { arr.splice(i, 1); renderList(path); if (path === 'objetivos') renderSuggestions(); changed(); });
-      if (arr.length > 1) makeDraggable(handle, row, wrap, arr, path, i); else handle.setAttribute('disabled', '');
-      row.append(handle, fields, del);
-      requestAnimationFrame(() => fields.querySelectorAll<HTMLTextAreaElement>('textarea').forEach(autoGrow));
-      return row;
-    }),
-  );
-  if (path === 'cronograma') updateTotalDias();
-}
-
-function updateTotalDias() {
-  const total = current ? totalDias(current) : 0;
-  $('total-dias').textContent = current?.cronograma.length ? `Prazo total: ${diasTxt(total)}` : '';
-}
-
-form.querySelectorAll<HTMLButtonElement>('[data-add]').forEach((b) =>
-  b.addEventListener('click', () => {
-    const path = b.dataset.add!;
-    getPath(current, path).push(LISTS[path].blank());
-    renderList(path);
-    const rows = form.querySelectorAll(`[data-list="${path}"] .ad-row`);
-    (rows[rows.length - 1]?.querySelector('input, textarea') as HTMLElement | null)?.focus();
-    changed();
-  }),
-);
-
-/* ---------- Produtos ---------- */
 const DEFAULT_TITLES = ['', 'Proposta', 'Proposta comercial', 'Proposta de projeto'];
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const empresaDe = (p: Prop) => p.cliente.empresa.trim();
+const dinheiro = (n: number) => (n ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
+const lerDinheiro = (t: string) => { const n = parseFloat(t.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0; };
 
-function addProduct(prod: Produto) {
-  const p = current!;
-  p.produtos.push(prod.id);
-  for (const o of prod.objetivos) if (!p.objetivos.some((x) => same(x, o))) p.objetivos.push(o);
-  for (const e of prod.escopo) if (!p.escopo.some((x) => same(x.titulo, e.titulo))) p.escopo.push({ ...e });
-  for (const c of prod.cronograma) if (!p.cronograma.some((x) => same(x.titulo, c.titulo))) p.cronograma.push({ ...c });
-  for (const v of prod.investimento) if (!p.investimento.itens.some((x) => same(x.descricao, v.descricao))) p.investimento.itens.push({ ...v });
-  if (prod.observacao && !p.investimento.observacao.trim()) p.investimento.observacao = prod.observacao;
-  if (DEFAULT_TITLES.includes(p.titulo.trim())) p.titulo = prod.titulo;
-  if (!p.subtitulo.trim()) p.subtitulo = prod.subtitulo;
+/* ---------- Textos automáticos (acompanham cliente e produtos até você editar) ---------- */
+const textoPadrao = (produto: string, p: Prop) => (RESUMO[produto]?.texto ?? '').replace(/\{empresa\}/g, empresaDe(p) || 'a sua empresa');
+/** Texto automático de cada entrega: se o texto ainda é este, ele acompanha mudanças no nome da empresa. */
+const textoAuto = new WeakMap<Entrega, string>();
+
+function novaEntrega(prod: Produto | null): Entrega {
+  if (!prod) return { produto: '', nome: 'Nova entrega', texto: '', inclui: [], dias: 5, valor: 0 };
+  const e: Entrega = {
+    produto: prod.id,
+    nome: prod.nome,
+    texto: textoPadrao(prod.id, current!),
+    inclui: [...(RESUMO[prod.id]?.inclui ?? prod.escopo.map((x) => x.titulo).slice(0, 5))],
+    dias: prod.cronograma.reduce((s, c) => s + c.dias, 0),
+    valor: prod.investimento.reduce((s, v) => s + (v.valor || 0), 0),
+  };
+  textoAuto.set(e, e.texto);
+  return e;
 }
 
-/** Ao desmarcar, remove só o que veio do produto e não foi alterado (valores preenchidos ficam). */
-function removeProduct(prod: Produto) {
-  const p = current!;
-  p.produtos = p.produtos.filter((x) => x !== prod.id);
-  const others = PRODUTOS.filter((x) => p.produtos.includes(x.id));
-  const usedElsewhere = (fn: (o: Produto) => boolean) => others.some(fn);
-  p.objetivos = p.objetivos.filter((o) => !prod.objetivos.concat(prod.sugestoes).some((x) => same(x, o)) || usedElsewhere((op) => op.objetivos.some((x) => same(x, o))));
-  p.escopo = p.escopo.filter((e) => !prod.escopo.some((x) => same(x.titulo, e.titulo) && same(x.descricao, e.descricao)));
-  p.cronograma = p.cronograma.filter((c) => !prod.cronograma.some((x) => same(x.titulo, c.titulo) && x.dias === c.dias));
-  p.investimento.itens = p.investimento.itens.filter((v) => v.valor > 0 || !prod.investimento.some((x) => same(x.descricao, v.descricao)));
-  if (prod.observacao && same(p.investimento.observacao, prod.observacao)) p.investimento.observacao = others.find((o) => o.observacao)?.observacao ?? '';
-  if (same(p.titulo, prod.titulo)) p.titulo = others[0]?.titulo ?? 'Proposta comercial';
-  if (same(p.subtitulo, prod.subtitulo)) p.subtitulo = others[0]?.subtitulo ?? '';
+/** "Sistema web + Aplicativo · Gato Mia Pizzaria" */
+function sugestaoTitulo(p: Prop) {
+  const nomes = p.entregas.map((e) => e.nome.trim()).filter(Boolean);
+  if (!nomes.length) return 'Proposta comercial';
+  return `${nomes.join(' + ')}${empresaDe(p) ? ` · ${empresaDe(p)}` : ''}`;
 }
-
-function renderProducts() {
-  $('products').replaceChildren(
-    ...PRODUTOS.map((prod) => {
-      const on = current!.produtos.includes(prod.id);
-      const b = h('button', { type: 'button', class: 'ad-chip', 'aria-pressed': String(on) }, prod.nome);
-      b.addEventListener('click', () => {
-        if (on) removeProduct(prod); else addProduct(prod);
-        refreshIntro();
-        fillForm();
-        changed();
-      });
-      return b;
-    }),
-  );
+let tituloAuto = '';
+function refreshTitulo(force = false) {
+  if (!current) return;
+  const atual = current.titulo.trim();
+  if (!force && !DEFAULT_TITLES.includes(atual) && atual !== tituloAuto.trim()) return; // você editou: não mexe
+  tituloAuto = sugestaoTitulo(current);
+  current.titulo = tituloAuto;
+  $<HTMLInputElement>('f-titulo').value = tituloAuto;
 }
-
-function renderSuggestions() {
-  const p = current!;
-  const pool = PRODUTOS.filter((x) => p.produtos.includes(x.id)).flatMap((x) => [...x.objetivos, ...x.sugestoes]);
-  const free = [...new Set(pool)].filter((o) => !p.objetivos.some((x) => same(x, o)));
-  $('suggestions').replaceChildren(
-    ...free.map((o) => {
-      const b = h('button', { type: 'button', title: 'Incluir objetivo' }, `+ ${o}`);
-      b.addEventListener('click', () => { p.objetivos.push(o); renderList('objetivos'); renderSuggestions(); changed(); });
-      return b;
-    }),
-  );
-}
-
-/* ---------- Introdução sugerida ---------- */
-const juntar = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
-/** "Igor Taques / Ruth Semiramys" → "Igor e Ruth" */
-const primeirosNomes = (nome: string) => juntar(nome.split(/\s*(?:\/|,|&|\se\s)\s*/i).map((n) => n.trim().split(/\s+/)[0]).filter(Boolean));
 
 function sugestaoIntro(p: Prop) {
-  const nomes = primeirosNomes(p.cliente.nome);
-  const empresa = p.cliente.empresa.trim();
-  const prods = PRODUTOS.filter((x) => p.produtos.includes(x.id));
-  const necessidade = prods.length ? juntar(prods.map((x) => x.necessidade)) : 'um projeto digital bem planejado';
-  const entrega = prods.length ? juntar(prods.map((x) => x.entrega)) : 'o projeto';
-  return `Olá${nomes ? `, ${nomes}` : ''}! Obrigado pela oportunidade de apresentar esta proposta.
-
-${empresa || 'Sua empresa'} está em um momento que pede ${necessidade}. Aqui você encontra os objetivos, o escopo, o cronograma e o investimento para ${entrega}, com acompanhamento próximo da Astravox em todas as etapas.`;
+  const empresa = empresaDe(p) || 'sua empresa';
+  const oque = p.entregas.map((e) => PRODUTOS.find((x) => x.id === e.produto)?.entrega ?? e.nome.trim().toLowerCase()).filter(Boolean);
+  const entregas = oque.length ? `: ${juntar(oque)}` : '';
+  return `Obrigado pela oportunidade! Preparamos esta proposta para ${empresa}${entregas}. Abaixo estão as entregas, os prazos e o investimento, com acompanhamento próximo da Astravox em todas as etapas.`;
 }
-
-/** Texto automático: acompanha nome, empresa e produtos até você editar a introdução. */
 let introAuto = '';
 function refreshIntro(force = false) {
   if (!current) return;
   const atual = current.introducao.trim();
-  if (!force && atual && atual !== introAuto.trim()) return; // texto editado por você: não mexe
+  if (!force && atual && atual !== introAuto.trim()) return;
   introAuto = sugestaoIntro(current);
   current.introducao = introAuto;
   const el = $<HTMLTextAreaElement>('f-intro');
   el.value = introAuto;
+  autoGrow(el);
   updateIntroHint();
 }
 function updateIntroHint() {
-  const editado = !!current && current.introducao.trim() !== introAuto.trim(); // inclui texto apagado
+  const editado = !!current && current.introducao.trim() !== introAuto.trim();
   $('intro-reset').hidden = !editado;
   $('intro-auto').hidden = editado;
 }
@@ -512,6 +376,214 @@ $('intro-reset').addEventListener('click', () => {
   changed();
 });
 
+/** Atualiza textos automáticos quando cliente ou entregas mudam. */
+function refreshAutos() {
+  if (!current) return;
+  for (const e of current.entregas) {
+    const auto = textoAuto.get(e);
+    if (e.produto && auto !== undefined && e.texto === auto) { e.texto = textoPadrao(e.produto, current); textoAuto.set(e, e.texto); }
+  }
+  refreshTitulo();
+  refreshIntro();
+}
+
+/* ---------- IA (Claude, pela função /api/admin/ia) ---------- */
+async function pedirIA(body: Record<string, unknown>, btn: HTMLButtonElement, msg: HTMLElement): Promise<string | null> {
+  btn.disabled = true;
+  msg.classList.remove('is-err');
+  msg.textContent = 'Escrevendo…';
+  try {
+    const r = await fetch('/api/admin/ia', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.texto) { msg.textContent = '✓ Escrito pela IA. Revise antes de enviar.'; return d.texto as string; }
+    msg.classList.add('is-err');
+    msg.textContent =
+      d.erro === 'nao_configurado' ? 'IA ainda não ligada: cadastre a chave ANTHROPIC_API_KEY no Netlify.'
+      : d.erro === 'chave_invalida' ? 'A chave da IA foi recusada. Confira ANTHROPIC_API_KEY no Netlify.'
+      : r.status === 429 ? 'Muitos pedidos seguidos. Aguarde um minuto.'
+      : r.status === 401 ? 'Sua sessão expirou. Entre de novo.'
+      : d.erro === 'recusado' ? 'A IA não escreveu este texto. Ajuste as anotações e tente de novo.'
+      : 'Não foi possível escrever agora. Tente de novo.';
+    return null;
+  } catch {
+    msg.classList.add('is-err');
+    msg.textContent = 'Sem conexão. Tente de novo.';
+    return null;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('intro-ia').addEventListener('click', async (ev) => {
+  if (!current) return;
+  const p = current;
+  const texto = await pedirIA(
+    { tipo: 'intro', cliente: { nome: p.cliente.nome, empresa: p.cliente.empresa }, produtos: p.entregas.map((e) => e.nome), rascunho: p.introducao },
+    ev.currentTarget as HTMLButtonElement, $('intro-ia-msg'),
+  );
+  if (!texto || current !== p) return;
+  p.introducao = texto;
+  const el = $<HTMLTextAreaElement>('f-intro');
+  el.value = texto;
+  autoGrow(el);
+  updateIntroHint();
+  changed();
+});
+
+/* ---------- Produtos e entregas ---------- */
+function renderProducts() {
+  const p = current!;
+  $('products').replaceChildren(
+    ...PRODUTOS.map((prod) => {
+      const on = p.entregas.some((e) => e.produto === prod.id);
+      const b = h('button', { type: 'button', class: 'ad-chip', 'aria-pressed': String(on) }, prod.nome);
+      b.addEventListener('click', () => {
+        if (on) {
+          const e = p.entregas.find((x) => x.produto === prod.id)!;
+          const mexeu = e.texto !== textoAuto.get(e) || e.valor > 0;
+          if (mexeu && !confirm(`Remover “${e.nome}” da proposta? O texto e o valor desta entrega serão apagados.`)) return;
+          p.entregas = p.entregas.filter((x) => x.produto !== prod.id);
+        } else {
+          p.entregas.push(novaEntrega(prod));
+        }
+        p.produtos = p.entregas.map((x) => x.produto).filter(Boolean);
+        renderProducts();
+        renderEntregas(on ? undefined : p.entregas.length - 1);
+        refreshAutos();
+        changed();
+      });
+      return b;
+    }),
+  );
+}
+
+$('add-entrega').addEventListener('click', () => {
+  if (!current) return;
+  current.entregas.push(novaEntrega(null));
+  renderEntregas(current.entregas.length - 1, true);
+  refreshAutos();
+  changed();
+});
+
+/** Uma caixa por entrega. `abrir` rola até a caixa nova; `focarNome` põe o cursor no nome. */
+function renderEntregas(abrir?: number, focarNome = false) {
+  const p = current!;
+  const wrap = $('entregas');
+  wrap.replaceChildren(
+    ...p.entregas.map((e, i) => {
+      const nome = h('input', { value: e.nome, 'aria-label': 'Nome da entrega', placeholder: 'Nome da entrega' }) as HTMLInputElement;
+      nome.addEventListener('input', () => { e.nome = nome.value; refreshAutos(); changed(); });
+      const remover = h('button', { type: 'button', class: 'ad-x', title: 'Remover esta entrega' }, 'Remover ✕');
+      remover.addEventListener('click', () => {
+        if ((e.texto.trim() && e.texto !== textoAuto.get(e)) || e.valor) { if (!confirm(`Remover “${e.nome || 'esta entrega'}” da proposta?`)) return; }
+        p.entregas.splice(i, 1);
+        p.produtos = p.entregas.map((x) => x.produto).filter(Boolean);
+        renderProducts();
+        renderEntregas();
+        refreshAutos();
+        changed();
+      });
+
+      const texto = h('textarea', { rows: '3', placeholder: 'Escreva aqui, ou clique em “Escrever com IA”. Dica: anote pontos soltos e peça para a IA transformar em texto.', 'aria-label': `Sobre ${e.nome}` }) as HTMLTextAreaElement;
+      texto.value = e.texto;
+      texto.addEventListener('input', () => { e.texto = texto.value; autoGrow(texto); changed(); });
+      const msg = h('span', { class: 'ad-ia-msg', role: 'status' });
+      const ia = h('button', { type: 'button', class: 'ad-ia' }, 'Escrever com IA') as HTMLButtonElement;
+      ia.addEventListener('click', async () => {
+        const auto = textoAuto.get(e);
+        const r = await pedirIA(
+          { tipo: 'produto', cliente: { nome: p.cliente.nome, empresa: p.cliente.empresa }, produto: { nome: e.nome, inclui: e.inclui }, rascunho: e.texto === auto ? '' : e.texto },
+          ia, msg,
+        );
+        if (!r || current !== p) return;
+        e.texto = r; textoAuto.delete(e);
+        texto.value = r; autoGrow(texto);
+        changed();
+      });
+      const padrao = e.produto && RESUMO[e.produto] ? h('button', { type: 'button', class: 'ad-ia-alt' }, 'Texto padrão') : null;
+      padrao?.addEventListener('click', () => {
+        if (e.texto.trim() && e.texto !== textoAuto.get(e) && !confirm('Trocar o texto atual pelo texto padrão?')) return;
+        e.texto = textoPadrao(e.produto, p); textoAuto.set(e, e.texto);
+        texto.value = e.texto; autoGrow(texto); msg.textContent = '';
+        changed();
+      });
+
+      // Etiquetas do que está incluso
+      const tags = h('div', { class: 'ad-tags' });
+      const desenharTags = () => {
+        const nova = h('input', { class: 'ad-tag-new', placeholder: '+ item (Enter)', 'aria-label': 'Adicionar item incluso', maxlength: '80' }) as HTMLInputElement;
+        nova.addEventListener('keydown', (ev) => {
+          if (ev.key !== 'Enter') return;
+          ev.preventDefault();
+          const t = nova.value.trim();
+          if (!t || e.inclui.length >= 8) return;
+          e.inclui.push(t);
+          desenharTags();
+          (tags.querySelector('.ad-tag-new') as HTMLInputElement)?.focus();
+          changed();
+        });
+        tags.replaceChildren(
+          ...e.inclui.map((t, j) => {
+            const x = h('button', { type: 'button', 'aria-label': `Remover ${t}` }, '✕');
+            x.addEventListener('click', () => { e.inclui.splice(j, 1); desenharTags(); changed(); });
+            return h('span', { class: 'ad-tag' }, t, x);
+          }),
+          ...(e.inclui.length < 8 ? [nova] : []),
+        );
+      };
+      desenharTags();
+
+      const valor = h('input', { class: 'ad-money', inputmode: 'decimal', placeholder: 'R$ 0,00', 'aria-label': `Valor de ${e.nome}` }) as HTMLInputElement;
+      valor.value = dinheiro(e.valor);
+      valor.addEventListener('input', () => { e.valor = lerDinheiro(valor.value); changed(); });
+      valor.addEventListener('blur', () => { valor.value = dinheiro(e.valor); });
+
+      const box = h('div', { class: 'ad-entrega' },
+        h('div', { class: 'ad-entrega__head' }, nome, remover),
+        h('div', { class: 'ad-entrega__body' },
+          h('div', { class: 'ad-mini-label' }, 'Sobre esta entrega ', h('span', { class: 'ad-opt' }, '2 a 3 linhas, é o que o cliente lê')),
+          h('div', { class: 'ad-ia-row' }, ia, padrao, msg),
+          texto,
+          h('div', { class: 'ad-mini-label' }, 'O que está incluso ', h('span', { class: 'ad-opt' }, 'aparece como etiquetas, até 8')),
+          tags,
+          h('div', { class: 'ad-entrega__row' },
+            h('div', { class: 'field' }, h('span', { class: 'ad-mini-label' }, 'Prazo'), daysStepper(() => e.dias, (n) => { e.dias = n; changed(); })),
+            h('div', { class: 'field' }, h('span', { class: 'ad-mini-label' }, 'Valor'), valor),
+          ),
+        ),
+      );
+      requestAnimationFrame(() => autoGrow(texto));
+      if (abrir === i) requestAnimationFrame(() => { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); if (focarNome) { nome.focus(); nome.select(); } });
+      return box;
+    }),
+  );
+}
+
+/* ---------- Condições de pagamento: opções de um clique ---------- */
+const PAGAMENTOS = [
+  '50% na assinatura e 50% na entrega.',
+  'À vista, com 5% de desconto.',
+  'Em 3 parcelas mensais iguais.',
+  '30% na assinatura, 40% na aprovação do layout e 30% na entrega.',
+];
+function renderPagamentos() {
+  const atual = current?.pagamento.trim() ?? '';
+  $('pag-chips').replaceChildren(
+    ...PAGAMENTOS.map((t) => {
+      const b = h('button', { type: 'button', 'aria-pressed': String(same(t, atual)) }, t.replace(/\.$/, ''));
+      b.addEventListener('click', () => {
+        if (!current) return;
+        current.pagamento = t;
+        const el = $<HTMLTextAreaElement>('f-pag');
+        el.value = t; autoGrow(el);
+        renderPagamentos();
+        changed();
+      });
+      return b;
+    }),
+  );
+}
+
 /* ---------- Campos simples ---------- */
 form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-path]').forEach((el) => {
   el.addEventListener('input', () => {
@@ -520,8 +592,10 @@ form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-path]').for
     if (el instanceof HTMLInputElement && el.type === 'number') v = Number(v) || 0;
     if (el.dataset.mask === 'phone') v = waNumber(String(v));
     setPath(current, path, v);
-    if (path === 'cliente.nome' || path === 'cliente.empresa') refreshIntro();
+    if (path === 'cliente.nome' || path === 'cliente.empresa') refreshAutos();
     if (path === 'introducao') updateIntroHint();
+    if (path === 'pagamento') renderPagamentos();
+    if (el instanceof HTMLTextAreaElement) autoGrow(el);
     changed();
   });
   if (el.dataset.mask === 'phone') el.addEventListener('blur', () => { el.value = fmtPhone(getPath(current, el.dataset.path!) ?? ''); });
@@ -533,40 +607,61 @@ $('f-status').addEventListener('change', (e) => {
   changed();
 });
 
+/* ---------- Propostas no formato antigo ---------- */
+/** Converte: produtos viram entregas; valores do investimento são mantidos. */
+function converterV2(p: Prop) {
+  const prods = PRODUTOS.filter((x) => (p.produtos ?? []).includes(x.id));
+  const entregas = prods.map((prod) => ({ ...novaEntrega(prod), valor: 0 }));
+  const itens = p.investimento.itens.filter((i) => i.descricao.trim() || i.valor);
+  if (itens.length && itens.length === entregas.length) itens.forEach((it, i) => { entregas[i].valor = it.valor; });
+  else itens.forEach((it) => {
+    const m = entregas.find((e) => same(e.nome, it.descricao));
+    if (m) m.valor += it.valor;
+    else entregas.push({ produto: '', nome: it.descricao.trim() || 'Item', texto: '', inclui: [], dias: 0, valor: it.valor });
+  });
+  p.versao = 2;
+  p.entregas = entregas;
+  p.produtos = entregas.map((e) => e.produto).filter(Boolean);
+  // A introdução antiga citava objetivos, escopo e cronograma: recomeça com o texto novo.
+  if (/escopo|cronograma|objetivos/i.test(p.introducao)) p.introducao = '';
+  p.objetivos = []; p.escopo = []; p.cronograma = []; p.investimento.itens = [];
+}
+$('converter').addEventListener('click', () => {
+  if (!current) return;
+  if (!confirm('Converter esta proposta para o formato novo? Depois de salvar, o cliente passa a ver o formato novo.')) return;
+  converterV2(current);
+  introAuto = sugestaoIntro(current);
+  tituloAuto = sugestaoTitulo(current);
+  if (!current.introducao.trim()) refreshIntro(true);
+  fillForm();
+  changed();
+  showToast('Convertida. Revise as entregas e salve.');
+});
+
 function fillForm() {
   if (!current) return;
+  const legado = current.versao !== 2;
+  $('legado').hidden = !legado;
+  $('form-v2').hidden = legado;
   form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-path]').forEach((el) => {
     const v = getPath(current, el.dataset.path!);
     if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = !!v;
     else el.value = el.dataset.mask === 'phone' ? fmtPhone(v ?? '') : v ?? '';
+    if (el instanceof HTMLTextAreaElement) requestAnimationFrame(() => autoGrow(el));
   });
   const status = $<HTMLSelectElement>('f-status');
   status.value = current.status;
   status.disabled = !!current.aceite;
-  Object.keys(LISTS).forEach(renderList);
-  renderProducts();
-  renderSuggestions();
+  if (!legado) { renderProducts(); renderEntregas(); renderPagamentos(); }
   const v = current.visualizacoes;
   $('ask-review').hidden = !current.aceite;
   $('views-info').textContent = current.aceite
     ? `✓ Aceita por ${current.aceite.nome} em ${fmtDate(current.aceite.em)}.`
-    : v?.total ? `O cliente abriu esta proposta ${v.total}× (última em ${fmtDate(v.ultima!)}).` : current.status === 'rascunho' ? 'Rascunho: ao enviar, a proposta passa para “Enviada” e o link abre para o cliente.' : 'Enviada. O cliente ainda não abriu o link.';
+    : v?.total ? `O cliente abriu esta proposta ${v.total}× (última em ${fmtDate(v.ultima!)}).` : current.status === 'rascunho' ? 'Rascunho: salvo automaticamente. Ao enviar, a proposta passa para “Enviada” e o link abre para o cliente.' : 'Enviada. O cliente ainda não abriu o link. Alterações só chegam ao cliente quando você clica em Salvar.';
   ($('open-client') as HTMLAnchorElement).href = `/p/${current.id}`;
 }
 
-/** Números das seções no formulário = números na proposta (vazia: "—", não aparece). */
-function updateNumeros() {
-  if (!current) return;
-  const nums = numeracao(current);
-  form.querySelectorAll<HTMLElement>('[data-num]').forEach((el) => {
-    const n = nums[el.dataset.num as SecKey];
-    el.textContent = n ? String(n).padStart(2, '0') : '—';
-    el.classList.toggle('is-off', !n);
-  });
-  form.querySelectorAll<HTMLElement>('[data-off]').forEach((el) => { el.hidden = !!nums[el.dataset.off as SecKey]; });
-}
-
-/* Ao editar uma seção, a prévia vai até ela e a destaca. */
+/* Ao editar uma parte, a prévia vai até ela e a destaca. */
 let secAtual = '';
 function marcarSecao(key: string, rolar: boolean) {
   secAtual = key;
@@ -588,18 +683,16 @@ function drawPreview() {
   const scroll = preview.scrollTop;
   preview.replaceChildren(renderProposta(current, { interativo: false }));
   preview.scrollTop = scroll;
-  updateNumeros();
   if (secAtual) marcarSecao(secAtual, false);
-  const total = current.investimento.itens.reduce((s, i) => s + (i.valor || 0), 0);
-  $('total').textContent = current.investimento.itens.length ? `Total: ${brl(total)}` : '';
-  updateTotalDias();
+  const total = totalValor(current), prazo = totalPrazo(current);
+  $('total').textContent = `${brl(total)}${prazo ? ` · ${diasTxt(prazo)}` : ''}`;
 }
 
 function setSaveState() {
   saveBtn.classList.toggle('is-dirty', dirty);
   saveBtn.classList.toggle('is-saved', !dirty);
   saveBtn.textContent = dirty ? 'Salvar' : 'Salvo ✓';
-  if (dirty) { saveState.classList.remove('is-err'); saveState.textContent = 'Alterações não salvas'; }
+  if (dirty) { saveState.classList.remove('is-err'); saveState.textContent = current?.status === 'rascunho' ? 'Salvando em instantes…' : 'Alterações não salvas'; }
 }
 
 function changed() {
@@ -608,9 +701,12 @@ function changed() {
   setSaveState();
   // Cópia de segurança local (não vai para o cliente até salvar).
   try { localStorage.setItem(backupKey(current!.id), JSON.stringify({ at: Date.now(), data: current })); } catch {}
+  // Rascunho salva sozinho; proposta já enviada só muda para o cliente quando você clica em Salvar.
+  window.clearTimeout(autoSaveTimer);
+  if (current?.status === 'rascunho') autoSaveTimer = window.setTimeout(() => { if (dirty) save(true); }, 1500);
 }
 
-async function save() {
+async function save(silencioso = false) {
   if (!current) return;
   if (saving) return saving;
   const id = current.id;
@@ -625,13 +721,14 @@ async function save() {
       if (saved.aceite && !current.aceite) { current.aceite = saved.aceite; current.status = 'aceita'; fillForm(); drawPreview(); }
       current.atualizadaEm = saved.atualizadaEm;
       saveState.textContent = `Salvo às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${current.status === 'rascunho' ? '' : ' · o cliente já vê'}`;
-      showToast(current.status === 'rascunho' ? 'Proposta salva' : 'Salvo: o cliente já vê a nova versão');
+      if (!silencioso) showToast(current.status === 'rascunho' ? 'Proposta salva' : 'Salvo: o cliente já vê a nova versão');
     } catch (e) {
       if ((e as Error).message !== 'unauthorized') { saveState.textContent = 'Erro ao salvar. Tente de novo.'; saveState.classList.add('is-err'); }
     } finally {
       saving = null;
       saveBtn.disabled = false;
       setSaveState();
+      if (dirty && current?.status === 'rascunho') { window.clearTimeout(autoSaveTimer); autoSaveTimer = window.setTimeout(() => { if (dirty) save(true); }, 1500); }
     }
   })();
   return saving;
@@ -642,10 +739,16 @@ document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && !views.editor.hidden) { e.preventDefault(); save(); }
 });
 
+// Menu "Enviar ao cliente": fecha ao escolher uma opção ou clicar fora.
+const sendMenu = $<HTMLDetailsElement>('send-menu');
+sendMenu.querySelectorAll('button, a').forEach((el) => el.addEventListener('click', () => sendMenu.removeAttribute('open')));
+document.addEventListener('click', (e) => { if (sendMenu.open && !sendMenu.contains(e.target as Node)) sendMenu.removeAttribute('open'); });
+
 async function openEditor(id: string) {
   show('editor');
   saveState.textContent = '';
   dirty = false;
+  window.clearTimeout(autoSaveTimer);
   preview.replaceChildren(h('p', { class: 'pp-empty' }, 'Carregando…'));
   try { current = await api(`/api/admin/propostas/${id}`); }
   catch (e) { if ((e as Error).message !== 'unauthorized') { showToast('Proposta não encontrada'); go(null, true); } return; }
@@ -660,8 +763,13 @@ async function openEditor(id: string) {
       } else localStorage.removeItem(backupKey(id));
     }
   } catch {}
-  introAuto = sugestaoIntro(current!);
-  if (!current!.introducao.trim()) { refreshIntro(true); dirty = true; }
+  const p = current!;
+  p.entregas = p.entregas ?? [];
+  // Textos que ainda são os padrões continuam automáticos.
+  for (const e of p.entregas) if (e.produto && e.texto === textoPadrao(e.produto, p)) textoAuto.set(e, e.texto);
+  introAuto = sugestaoIntro(p);
+  tituloAuto = sugestaoTitulo(p);
+  if (p.versao === 2 && !p.introducao.trim()) { refreshIntro(true); dirty = true; }
   fillForm();
   updateIntroHint();
   drawPreview();
@@ -675,6 +783,7 @@ $('duplicate').addEventListener('click', async () => {
 });
 async function excluirAtual() {
   if (!current || !confirm(`Excluir a proposta "${current.titulo}"? O link do cliente deixará de funcionar. Isso não pode ser desfeito.`)) return;
+  window.clearTimeout(autoSaveTimer);
   await api(`/api/admin/propostas/${current.id}`, { method: 'DELETE' });
   try { localStorage.removeItem(backupKey(current.id)); } catch {}
   dirty = false;

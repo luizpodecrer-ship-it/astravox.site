@@ -6,9 +6,13 @@ import { randomBytes } from 'node:crypto';
 export type Item = { titulo: string; descricao: string };
 export type Etapa = { titulo: string; dias: number };
 export type Valor = { descricao: string; valor: number };
+/** Formato novo (versão 2): uma entrega por produto. */
+export type Entrega = { produto: string; nome: string; texto: string; inclui: string[]; dias: number; valor: number };
 
 export type Proposta = {
   id: string;
+  /** 2 = formato novo (entregas por produto). Sem versão = formato antigo (objetivos, escopo, cronograma). */
+  versao?: number;
   status: 'rascunho' | 'enviada' | 'aceita' | 'recusada';
   cliente: { nome: string; empresa: string; whatsapp: string; email: string };
   produtos: string[]; // ids do catálogo (src/data/produtos.ts)
@@ -17,6 +21,7 @@ export type Proposta = {
   data: string; // AAAA-MM-DD
   validadeDias: number;
   introducao: string;
+  entregas: Entrega[];
   objetivos: string[];
   escopo: Item[];
   cronograma: Etapa[];
@@ -46,7 +51,8 @@ const num = (v: unknown) => {
  * "2 dias" → 2, "1–2 semanas" → 10 (usa o maior valor; semana = 5 dias úteis), "1 mês" → 20.
  */
 export function diasDe(x: any): number {
-  if (typeof x?.dias === 'number' && Number.isFinite(x.dias)) return Math.max(0, Math.min(365, Math.round(x.dias)));
+  const d = typeof x?.dias === 'string' && x.dias.trim() !== '' ? Number(x.dias) : x?.dias;
+  if (typeof d === 'number' && Number.isFinite(d)) return Math.max(0, Math.min(365, Math.round(d)));
   const t = String(x?.prazo ?? '').toLowerCase();
   const nums = (t.match(/\d+/g) ?? []).map(Number);
   if (!nums.length) return 0;
@@ -75,6 +81,15 @@ export function sanitize(input: any, base: Proposta): Proposta {
     data: /^\d{4}-\d{2}-\d{2}$/.test(input?.data) ? input.data : base.data,
     validadeDias: Math.max(0, Math.min(365, Math.round(num(input?.validadeDias)))),
     introducao: str(input?.introducao),
+    versao: input?.versao === 2 ? 2 : base.versao,
+    entregas: list(input?.entregas, (x) => ({
+      produto: str(x?.produto, 40).toLowerCase().replace(/[^a-z0-9-]/g, ''),
+      nome: str(x?.nome, 120),
+      texto: str(x?.texto, 1200),
+      inclui: list(x?.inclui, (i) => str(i, 80), 8),
+      dias: diasDe(x),
+      valor: num(x?.valor),
+    }), 12),
     objetivos: list(input?.objetivos, (x) => str(x, 300)),
     escopo: list(input?.escopo, (x) => ({ titulo: str(x?.titulo, 160), descricao: str(x?.descricao, 2000) })),
     cronograma: list(input?.cronograma, (x) => ({ titulo: str(x?.titulo, 160), dias: diasDe(x) })),
@@ -95,6 +110,7 @@ export function blank(): Proposta {
   const now = new Date();
   return {
     id: newId(),
+    versao: 2,
     status: 'rascunho',
     cliente: { nome: '', empresa: '', whatsapp: '', email: '' },
     produtos: [],
@@ -103,12 +119,13 @@ export function blank(): Proposta {
     data: now.toISOString().slice(0, 10),
     validadeDias: 15,
     introducao: '',
+    entregas: [],
     objetivos: [],
     escopo: [],
     cronograma: [],
     investimento: { itens: [], observacao: '', mostrarTotal: true },
-    pagamento: 'Entrada de 50% na aprovação e 50% na entrega final do projeto.',
-    proximosPassos: 'Aprovando esta proposta, agendamos a reunião de kickoff e iniciamos a primeira etapa.',
+    pagamento: '50% na assinatura e 50% na entrega.',
+    proximosPassos: 'Aprovando, a Astravox entra em contato no mesmo dia para agendar o início do projeto.',
     responsavel: { nome: 'Astravox', whatsapp: '5565998113738' },
     notasInternas: '',
     aceite: null,
@@ -129,6 +146,9 @@ export function normalize(p: Proposta): Proposta {
     ...p,
     cliente: { whatsapp: '', email: '', ...p.cliente },
     produtos: p.produtos ?? [],
+    entregas: (p.entregas ?? []).map((e: any) => ({ ...e, inclui: e.inclui ?? [], dias: diasDe(e) })),
+    objetivos: p.objetivos ?? [],
+    escopo: p.escopo ?? [],
     cronograma: (p.cronograma ?? []).map((e: any) => ({ titulo: e.titulo ?? '', dias: diasDe(e) })),
   };
 }

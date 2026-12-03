@@ -11,6 +11,7 @@
     "test:propostas": "node --experimental-strip-types --no-warnings tests/propostas.e2e.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@astrojs/sitemap": "^3.6.0",
     "@fontsource-variable/geist": "^5.2.8",
     "@fontsource-variable/geist-mono": "^5.2.7",

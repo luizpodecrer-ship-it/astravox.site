@@ -14,15 +14,25 @@ globalThis.Netlify = { env: { get: (k) => (k in ENV ? ENV[k] : process.env[k]), 
 
 // Intercepta a API do WhatsApp (nada é enviado de verdade).
 const metaCalls = [];
+// Intercepta a API da Anthropic (nada é enviado de verdade).
+const iaCalls = [];
+let iaResposta = { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text: '"Um sistema sob medida para a pizzaria."' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } };
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
   if (String(url).startsWith('https://graph.facebook.com/')) { metaCalls.push({ url: String(url), init }); return new Response('{"messages":[{"id":"wamid.x"}]}', { status: 200 }); }
+  if (String(url).startsWith('https://api.anthropic.com/')) {
+    const req = url instanceof Request ? url : new Request(url, init);
+    iaCalls.push({ url: req.url, headers: Object.fromEntries(req.headers), body: await req.clone().json() });
+    return new Response(JSON.stringify(iaResposta), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
   return realFetch(url, init);
 };
 const auth = (await import(join(REPO, 'netlify/functions/auth.mts'))).default;
 const aviso = (await import(join(REPO, 'netlify/functions/admin-aviso.mts'))).default;
 const admin = (await import(join(REPO, 'netlify/functions/admin-propostas.mts'))).default;
 const pub = (await import(join(REPO, 'netlify/functions/proposta-publica.mts'))).default;
+const ia = (await import(join(REPO, 'netlify/functions/admin-ia.mts'))).default;
+const { store } = await import(join(REPO, 'netlify/lib/propostas.mts'));
 
 function makeCtx(jar, params = {}) {
   const pending = [];
@@ -132,6 +142,54 @@ check('apagada some do link do cliente', r.status === 404);
 
 r = await call(admin, 'POST', '/api/admin/propostas', { jar: admJar }); // sem content-type JSON
 check('escrita sem JSON bloqueada (proteção CSRF)', r.status === 415);
+
+// ---------- Formato novo: entregas por produto ----------
+r = await call(admin, 'POST', '/api/admin/propostas', { body: {}, jar: admJar });
+check('proposta nova já nasce no formato novo', r.data.versao === 2 && Array.isArray(r.data.entregas));
+const id2 = r.data.id;
+const v2 = { ...r.data, status: 'enviada', titulo: 'Sistema web + Aplicativo · Gato Mia', cliente: { nome: 'Irã Girotto', empresa: 'Gato Mia', whatsapp: '65999064550', email: 'ira@x.com' },
+  entregas: [
+    { produto: 'sistema', nome: 'Sistema web', texto: '<img src=x onerror=alert(1)>', inclui: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'], dias: '25', valor: '18.000,00', extra: 1 },
+    { produto: 'APP!', nome: 'Aplicativo', texto: 'App no celular.', inclui: [], dias: 30, valor: 22000 },
+  ] };
+r = await call(admin, 'PUT', `/api/admin/propostas/${id2}`, { body: v2, jar: admJar, params: { id: id2 } });
+const e0 = r.data.entregas?.[0];
+check('entregas salvas', r.status === 200 && r.data.entregas.length === 2 && e0.nome === 'Sistema web');
+check('entrega: valor e prazo viram número', e0.valor === 18000 && e0.dias === 25, `${e0?.valor} ${e0?.dias}`);
+check('entrega: no máximo 8 itens inclusos', e0.inclui.length === 8);
+check('entrega: campo desconhecido descartado', !('extra' in e0));
+check('entrega: id do produto limpo', r.data.entregas[1].produto === 'app', r.data.entregas[1].produto);
+r = await call(pub, 'GET', `/api/p/${id2}?v=1`, { params: { id: id2 } });
+check('cliente recebe as entregas', r.status === 200 && r.data.versao === 2 && r.data.entregas.length === 2);
+r = await call(admin, 'POST', '/api/admin/propostas', { body: { duplicarDe: id2 }, jar: admJar });
+check('duplicar mantém o formato novo e as entregas', r.data.versao === 2 && r.data.entregas.length === 2);
+// Proposta antiga (sem versão) continua antiga ao duplicar
+const antiga = { ...v2, id: 'AntigaAntiga1234', versao: undefined, entregas: undefined, objetivos: ['x'], escopo: [{ titulo: 'Site', descricao: '' }] };
+delete antiga.versao; delete antiga.entregas;
+await store().setJSON(antiga.id, antiga);
+r = await call(pub, 'GET', `/api/p/${antiga.id}?v=1`, { params: { id: antiga.id } });
+check('proposta antiga continua abrindo', r.status === 200 && r.data.versao === undefined && r.data.escopo.length === 1);
+r = await call(admin, 'POST', '/api/admin/propostas', { body: { duplicarDe: antiga.id }, jar: admJar });
+check('duplicar proposta antiga mantém o formato antigo', r.status === 201 && r.data.versao === undefined && r.data.escopo.length === 1);
+
+// ---------- IA ----------
+const pedidoIA = { tipo: 'produto', cliente: { nome: 'Irã', empresa: 'Gato Mia' }, produto: { nome: 'Sistema web', inclui: ['Estoque'] }, rascunho: 'reservas e estoque' };
+r = await call(ia, 'POST', '/api/admin/ia', { body: pedidoIA });
+check('IA exige login', r.status === 401);
+r = await call(ia, 'POST', '/api/admin/ia', { body: pedidoIA, jar: admJar });
+check('IA sem chave avisa que não está configurada', r.status === 503 && r.data.erro === 'nao_configurado' && iaCalls.length === 0);
+ENV.ANTHROPIC_API_KEY = 'sk-ant-teste';
+r = await call(ia, 'POST', '/api/admin/ia', { body: pedidoIA, jar: admJar });
+const pedido = iaCalls[0];
+check('IA devolve o texto (sem aspas)', r.status === 200 && r.data.texto === 'Um sistema sob medida para a pizzaria.', JSON.stringify(r.data));
+check('IA usa Claude Opus 5.5, esforço baixo e fallback', pedido?.body.model === 'claude-opus-5-5' && pedido.body.output_config?.effort === 'low' && pedido.body.fallbacks === 'default' && String(pedido.headers['anthropic-beta']).includes('server-side-fallback-2026-07-01'), JSON.stringify(pedido?.body).slice(0, 200));
+check('IA recebe empresa, produto e anotações', JSON.stringify(pedido?.body.messages).includes('Gato Mia') && JSON.stringify(pedido?.body.messages).includes('reservas e estoque'));
+check('chave da IA vai só no cabeçalho', [pedido?.headers['x-api-key'], pedido?.headers.authorization].some((v) => String(v).includes('sk-ant-teste')) && !pedido?.url.includes('sk-ant') && !JSON.stringify(pedido?.body).includes('sk-ant'), Object.keys(pedido?.headers ?? {}).join(','));
+iaResposta = { ...iaResposta, content: [], stop_reason: 'refusal' };
+r = await call(ia, 'POST', '/api/admin/ia', { body: pedidoIA, jar: admJar });
+check('IA recusada responde com aviso', r.status === 422 && r.data.erro === 'recusado');
+r = await call(ia, 'POST', '/api/admin/ia', { body: { tipo: 'produto', cliente: {} }, jar: admJar });
+check('IA sem produto = 400', r.status === 400);
 
 ENV.PROPOSTAS_SENHA = 'outra-senha-nova';
 r = await call(auth, 'GET', '/api/auth/me', { jar: admJar });

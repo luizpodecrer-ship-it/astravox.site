@@ -3,8 +3,13 @@
 import { SYMBOL_PATH } from '../../data/logo';
 import { SITE } from '../../data/site';
 
+export type Entrega = { produto: string; nome: string; texto: string; inclui: string[]; dias: number; valor: number };
+
 export type Proposta = {
   id: string;
+  /** 2 = formato novo (entregas por produto); sem versão = formato antigo. */
+  versao?: number;
+  entregas?: Entrega[];
   status: 'rascunho' | 'enviada' | 'aceita' | 'recusada';
   cliente: { nome: string; empresa: string };
   titulo: string;
@@ -26,6 +31,12 @@ export type Proposta = {
 
 export const diasTxt = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
 export const totalDias = (p: Pick<Proposta, 'cronograma'>) => p.cronograma.reduce((s, e) => s + (e.dias || 0), 0);
+export const entregasValidas = (p: Pick<Proposta, 'entregas'>) => (p.entregas ?? []).filter((e) => e.nome.trim() || e.texto.trim());
+export const totalValor = (p: Pick<Proposta, 'entregas'>) => entregasValidas(p).reduce((s, e) => s + (e.valor || 0), 0);
+export const totalPrazo = (p: Pick<Proposta, 'entregas'>) => entregasValidas(p).reduce((s, e) => s + (e.dias || 0), 0);
+/** "Igor Taques / Ruth Semiramys" → "Igor e Ruth" */
+export const juntar = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
+export const primeirosNomes = (nome: string) => juntar(nome.split(/\s*(?:\/|,|&|\se\s)\s*/i).map((n) => n.trim().split(/\s+/)[0]).filter(Boolean));
 export const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const dataBR = (iso: string) => {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
@@ -103,11 +114,13 @@ export type RenderOptions = {
 };
 
 export function renderProposta(p: Proposta, opts: RenderOptions = {}) {
-  const root = h('article', { class: 'pp' });
+  return p.versao === 2 ? renderV2(p, opts) : renderV1(p, opts);
+}
+
+/** Capa comum aos dois formatos. `resumo` aparece embaixo (formato novo). */
+function capa(p: Proposta, opts: RenderOptions, resumo: Node | null) {
   const val = validade(p);
   const cliente = [p.cliente.nome, p.cliente.empresa].filter(Boolean).join(' · ');
-
-  // ---------- Capa ----------
   const logo = h('span', { class: 'pp-logo' });
   logo.append(logoSymbol());
   logo.append(h('b', {}, 'astravox'));
@@ -116,15 +129,68 @@ export function renderProposta(p: Proposta, opts: RenderOptions = {}) {
     h('div', {}, h('dt', {}, 'Data'), h('dd', {}, dataBR(p.data))),
     val ? h('div', {}, h('dt', {}, 'Válida até'), h('dd', { class: val.vencida ? 'is-late' : undefined }, val.data.toLocaleDateString('pt-BR') + (val.vencida ? ' (vencida)' : ''))) : null,
   );
-  root.append(
-    h('header', { class: 'pp-cover' },
-      h('div', { class: 'pp-cover__glow', 'aria-hidden': 'true' }),
-      h('div', { class: 'pp-cover__top' }, logo, h('span', { class: 'pp-tag' }, p.aceite ? 'Proposta aceita' : 'Proposta comercial')),
-      h('h1', {}, p.titulo || 'Proposta'),
-      p.subtitulo ? h('p', { class: 'pp-sub' }, p.subtitulo) : null,
-      h('div', { class: 'pp-cover__foot' }, meta, opts.interativo ? pdfButton() : null),
-    ),
+  return h('header', { class: 'pp-cover' },
+    h('div', { class: 'pp-cover__glow', 'aria-hidden': 'true' }),
+    h('div', { class: 'pp-cover__top' }, logo, h('span', { class: 'pp-tag' }, p.aceite ? 'Proposta aceita' : 'Proposta comercial')),
+    h('h1', {}, p.titulo || 'Proposta'),
+    p.subtitulo ? h('p', { class: 'pp-sub' }, p.subtitulo) : null,
+    resumo,
+    h('div', { class: 'pp-cover__foot' }, meta, opts.interativo ? pdfButton() : null),
   );
+}
+
+/** Formato novo: Olá → O que vamos entregar → Investimento → aceite. Curto e direto. */
+function renderV2(p: Proposta, opts: RenderOptions) {
+  const root = h('article', { class: 'pp pp--v2' });
+  const entregas = entregasValidas(p);
+  const total = totalValor(p), prazo = totalPrazo(p);
+  const resumo = entregas.length
+    ? h('dl', { class: 'pp-resumo' },
+        total && p.investimento.mostrarTotal ? h('div', {}, h('dt', {}, 'Investimento'), h('dd', { class: 'is-lime' }, brl(total))) : null,
+        prazo ? h('div', {}, h('dt', {}, 'Prazo total'), h('dd', {}, `${diasTxt(prazo)} úteis`)) : null,
+        h('div', {}, h('dt', {}, entregas.length === 1 ? 'Entrega' : 'Entregas'), h('dd', {}, String(entregas.length))),
+      )
+    : null;
+  root.append(capa(p, opts, resumo));
+
+  const secoes: [string, string, Node][] = [];
+  const nomes = primeirosNomes(p.cliente.nome);
+  if (p.introducao.trim()) secoes.push(['intro', nomes ? `Olá, ${nomes}` : 'Apresentação', h('div', { class: 'pp-text' }, paragraphs(p.introducao))]);
+  if (entregas.length) {
+    secoes.push(['entregas', 'O que vamos entregar', h('div', { class: 'pp-entregas' }, entregas.map((e) => {
+      const meta = [e.dias ? diasTxt(e.dias) : '', e.valor ? brl(e.valor) : ''].filter(Boolean).join(' · ');
+      const tags = e.inclui.filter((t) => t.trim());
+      return h('div', { class: 'pp-entrega', 'data-produto': e.produto || undefined },
+        h('div', { class: 'pp-entrega__top' }, h('h3', {}, e.nome || 'Entrega'), meta ? h('span', { class: 'pp-entrega__meta' }, meta) : null),
+        e.texto.trim() ? h('div', { class: 'pp-text' }, paragraphs(e.texto)) : null,
+        tags.length ? h('ul', { class: 'pp-tags' }, tags.map((t) => h('li', {}, t))) : null,
+      );
+    }))]);
+  }
+  const comValor = entregas.filter((e) => e.valor);
+  if (comValor.length || p.pagamento.trim() || p.investimento.observacao.trim()) {
+    secoes.push(['investimento', 'Investimento', h('div', {},
+      comValor.length
+        ? h('table', { class: 'pp-table' },
+            h('tbody', {}, comValor.map((e) => h('tr', {}, h('td', {}, e.nome), h('td', {}, brl(e.valor))))),
+            p.investimento.mostrarTotal && comValor.length > 1 ? h('tfoot', {}, h('tr', {}, h('td', {}, 'Total'), h('td', {}, h('span', { class: 'pp-total' }, brl(total))))) : null,
+          )
+        : null,
+      p.pagamento.trim() ? h('p', { class: 'pp-pagamento' }, h('strong', {}, 'Pagamento: '), p.pagamento.trim()) : null,
+      p.investimento.observacao.trim() ? h('div', { class: 'pp-text pp-note' }, paragraphs(p.investimento.observacao)) : null,
+    )]);
+  }
+  secoes.forEach(([key, title, body], i) => {
+    root.append(h('section', { class: 'pp-section', 'data-sec': key }, h('div', { class: 'pp-section__head' }, h('span', { class: 'pp-n' }, String(i + 1).padStart(2, '0')), h('h2', {}, title)), body));
+  });
+  if (!secoes.length) root.append(h('p', { class: 'pp-empty' }, 'Escolha os produtos no editor para montar a proposta.'));
+  root.append(rodape(p, opts, p.proximosPassos.trim() || 'Para aprovar, digite seu nome e clique em aceitar. A Astravox entra em contato para começar.'));
+  return root;
+}
+
+function renderV1(p: Proposta, opts: RenderOptions = {}) {
+  const root = h('article', { class: 'pp' });
+  root.append(capa(p, opts, null));
 
   // ---------- Seções (numeradas só as que têm conteúdo; mesma regra do formulário) ----------
   const sections: [SecKey, string, Node][] = [];
@@ -161,7 +227,13 @@ export function renderProposta(p: Proposta, opts: RenderOptions = {}) {
   });
   if (!sections.length) root.append(h('p', { class: 'pp-empty' }, 'Comece a preencher a proposta no editor ao lado.'));
 
-  // ---------- Aceite ----------
+  root.append(rodape(p, opts, 'Para aprovar, digite seu nome e clique em aceitar. Ficamos com o registro e entramos em contato para o kickoff.'));
+  return root;
+}
+
+/** Aceite, WhatsApp e assinatura (iguais nos dois formatos). */
+function rodape(p: Proposta, opts: RenderOptions, convite: string) {
+  const frag = document.createDocumentFragment();
   const wa = p.responsavel.whatsapp.replace(/\D/g, '');
   const wame = (msg: string) => (wa ? `https://wa.me/${wa}?text=${encodeURIComponent(msg)}` : '');
   // Mensagem muda conforme o momento: dúvida antes de aprovar, confirmação depois.
@@ -207,12 +279,11 @@ export function renderProposta(p: Proposta, opts: RenderOptions = {}) {
       catch { btn.disabled = false; btn.textContent = 'Aceitar proposta'; msg.textContent = 'Não foi possível registrar agora. Tente de novo ou fale conosco no WhatsApp.'; }
     });
     add(
-      h('div', {}, h('h2', {}, 'Vamos começar?'), h('p', {}, 'Para aprovar, digite seu nome e clique em aceitar. Ficamos com o registro e entramos em contato para o kickoff.')),
+      h('div', {}, h('h2', {}, 'Vamos começar?'), h('p', {}, convite)),
       form,
       waLink ? h('a', { class: 'pp-btn pp-btn--ghost', href: waLink, target: '_blank', rel: 'noopener' }, 'Tirar dúvidas no WhatsApp') : null,
     );
   }
-  root.append(footer);
-  root.append(h('p', { class: 'pp-sign' }, `${p.responsavel.nome || 'Astravox'} · astravox.com.br`));
-  return root;
+  frag.append(footer, h('p', { class: 'pp-sign' }, `${p.responsavel.nome || 'Astravox'} · astravox.com.br`));
+  return frag;
 }

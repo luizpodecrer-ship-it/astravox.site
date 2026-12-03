@@ -269,3 +269,47 @@ export const PRODUTOS: Produto[] = [
     investimento: [{ descricao: 'Criação da identidade visual', valor: 0 }],
   },
 ];
+
+/**
+ * Formato novo da proposta (uma caixa por produto): texto padrão curto e etiquetas do que está incluso.
+ * "{empresa}" vira o nome da empresa do cliente (ou "a sua empresa").
+ * O prazo sugerido é a soma do cronograma acima.
+ */
+export const RESUMO: Record<string, { texto: string; inclui: string[] }> = {
+  site: {
+    texto: 'Um site rápido e profissional para apresentar {empresa}, levar o visitante direto ao WhatsApp e aparecer no Google.',
+    inclui: ['Design exclusivo', 'Até 5 páginas', 'SEO para o Google', 'WhatsApp e formulário'],
+  },
+  landing: {
+    texto: 'Uma página única e objetiva para a sua oferta, feita para transformar visita em contato e pronta para anúncios.',
+    inclui: ['Página única', 'Foco em conversão', 'WhatsApp e formulário', 'Analytics e Pixel'],
+  },
+  portal: {
+    texto: 'Um portal rápido e fácil de publicar, com editorias, espaços comerciais e tudo pronto para o Google Notícias.',
+    inclui: ['Painel de publicação', 'Editorias e busca', 'SEO para notícias', 'Espaços para banners'],
+  },
+  blog: {
+    texto: 'Um blog integrado ao site para publicar conteúdo, atrair clientes pelo Google e gerar contatos.',
+    inclui: ['Painel de artigos', 'Categorias', 'SEO para artigos', 'Chamadas para contato'],
+  },
+  loja: {
+    texto: 'Uma loja virtual completa para {empresa} vender on-line, com pagamento e frete integrados.',
+    inclui: ['Vitrine e carrinho', 'Pix, cartão e boleto', 'Cálculo de frete', 'SEO e métricas'],
+  },
+  sistema: {
+    texto: 'Um sistema sob medida para organizar a operação de {empresa} em um só lugar, com os números do negócio na tela e menos retrabalho.',
+    inclui: ['Protótipo aprovado antes', 'Painel e cadastros', 'Usuários e permissões', 'Nuvem com backup'],
+  },
+  app: {
+    texto: 'O aplicativo de {empresa} no celular do cliente, para iOS e Android, publicado na App Store e no Google Play.',
+    inclui: ['iOS e Android', 'Protótipo navegável', 'Design das telas', 'Publicação nas lojas'],
+  },
+  ia: {
+    texto: 'Um assistente de inteligência artificial com o tom de voz de {empresa}, para atender mais rápido e tirar tarefas repetitivas da equipe.',
+    inclui: ['Diagnóstico', 'Assistente de IA', 'WhatsApp e site', 'Ajustes nas primeiras semanas'],
+  },
+  identidade: {
+    texto: 'Uma marca consistente para {empresa}, com logo, cores e fontes que transmitem confiança em todos os pontos de contato.',
+    inclui: ['Logo e variações', 'Paleta e tipografia', 'Manual da marca'],
+  },
+};
