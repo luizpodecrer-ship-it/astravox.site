@@ -398,8 +398,8 @@ async function pedirIA(body: Record<string, unknown>, btn: HTMLButtonElement, ms
     if (r.ok && d.texto) { msg.textContent = '✓ Escrito pela IA. Revise antes de enviar.'; return d.texto as string; }
     msg.classList.add('is-err');
     msg.textContent =
-      d.erro === 'nao_configurado' ? 'IA ainda não ligada: cadastre a chave ANTHROPIC_API_KEY no Netlify.'
-      : d.erro === 'chave_invalida' ? 'A chave da IA foi recusada. Confira ANTHROPIC_API_KEY no Netlify.'
+      d.erro === 'nao_configurado' ? 'IA ainda não ligada: cadastre o segredo ANTHROPIC_API_KEY no Cloudflare.'
+      : d.erro === 'chave_invalida' ? 'A chave da IA foi recusada. Confira o segredo ANTHROPIC_API_KEY no Cloudflare.'
       : r.status === 429 ? 'Muitos pedidos seguidos. Aguarde um minuto.'
       : r.status === 401 ? 'Sua sessão expirou. Entre de novo.'
       : d.erro === 'recusado' ? 'A IA não escreveu este texto. Ajuste as anotações e tente de novo.'

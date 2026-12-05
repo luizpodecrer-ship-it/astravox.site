@@ -52,7 +52,7 @@ export async function api(req: Request, env: Env, ctx: ExecutionContext): Promis
       if (!(await autenticado(env, req))) return json({ error: 'unauthorized' }, 401);
       let body: any;
       try { body = await req.json(); } catch { return json({ error: 'json' }, 400); }
-      const r = await escreverTexto(body, env.ANTHROPIC_API_KEY);
+      const r = await escreverTexto(body, env.ANTHROPIC_API_KEY?.trim());
       return json(r.dados, r.status);
     }
 
