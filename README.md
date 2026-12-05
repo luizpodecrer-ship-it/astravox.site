@@ -22,20 +22,25 @@ domínio, e-mail, WhatsApp, cidade, redes sociais, números, cases e depoimentos
 - Google Analytics só carrega após consentimento (LGPD)
 
 ## Publicação
-Cloudflare Pages, Netlify ou Vercel: build `npm run build`, saída `dist`.
-Depois, cadastre o domínio no Google Search Console, cole o código em
-`googleSiteVerification` e envie o `sitemap-index.xml`.
+O site roda no **Cloudflare Workers** (projeto `astravox`, `wrangler.jsonc`): cada envio para o `main`
+no GitHub gera um novo deploy (build `npm run build`, saída `dist`). O Worker (`worker/`) também:
+redireciona `www.astravox.com.br` para `astravox.com.br` e atende a API das propostas.
 
 ## Painel de propostas (`/propostas`)
 Editor privado de propostas comerciais com link para o cliente (`/p/<código>`), que atualiza em tempo real e permite aceitar.
 
-- **Login:** cadastre no Netlify, em *Project configuration → Environment variables*, as variáveis
-  `PROPOSTAS_USUARIO` e `PROPOSTAS_SENHA` (mín. 8 caracteres), marcadas como **secretas** e com escopo **Functions**.
-  Depois publique de novo. Trocar a senha encerra todas as sessões.
-- **Dados:** Netlify Blobs (`propostas` e `propostas-visualizacoes`), visíveis em *Data & storage → Blobs*.
-- **Código:** `netlify/functions/` (API), `netlify/lib/` (login e modelo), `src/pages/propostas/` (painel),
+- **Segredos (Cloudflare → Workers → astravox → Settings → Variables and Secrets):**
+  `PROPOSTAS_USUARIO`, `PROPOSTAS_SENHA` (mín. 8 caracteres) e `ANTHROPIC_API_KEY` (botão “Escrever com IA”).
+  Trocar a senha encerra todas as sessões. Enquanto os dois primeiros não existirem no Worker,
+  a API é repassada ao Netlify (como antes), então a troca acontece sem tirar o painel do ar.
+- **Dados:** banco **D1** `astravox-propostas` (criado sozinho no deploy): tabelas `propostas`, `visualizacoes` e `meta`.
+  Na primeira chamada à API com os segredos cadastrados, o Worker copia uma única vez todas as propostas
+  do Netlify (`/api/admin/exportar`) e marca `importado_netlify` na tabela `meta`.
+- **Código:** `worker/` (Cloudflare: API, login, banco, cópia do Netlify), `shared/` (modelo, IA e aviso, usados
+  pelos dois), `netlify/` (funções antigas, mantidas como origem da cópia), `src/pages/propostas/` (painel),
   `src/pages/p/` (página do cliente), `src/scripts/proposta/` (editor e renderização).
-- **Teste:** `npm run test:propostas` (servidor de testes do Netlify Blobs, sem tocar em produção).
+- **Testes:** `npm run test:worker` (Worker local com D1 local e um Netlify simulado) e
+  `npm run test:propostas` (funções do Netlify). Nenhum dos dois toca em produção.
 - Rascunhos só abrem para quem está logado; o cliente só vê a proposta com status *Enviada* (ou aceita/recusada).
 
 ### Aviso no WhatsApp quando o cliente aceita

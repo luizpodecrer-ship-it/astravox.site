@@ -8,7 +8,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "og": "node scripts/og.mjs",
-    "test:propostas": "node --experimental-strip-types --no-warnings tests/propostas.e2e.mjs"
+    "test:propostas": "node --experimental-strip-types --no-warnings tests/propostas.e2e.mjs",
+    "test:worker": "node tests/worker.e2e.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
@@ -20,5 +21,8 @@
     "@netlify/blobs": "^11.1.9",
     "@netlify/functions": "^6.1.1",
     "astro": "^5.15.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
   }
 }

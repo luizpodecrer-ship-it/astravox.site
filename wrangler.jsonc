@@ -1,16 +1,32 @@
-// Cloudflare Workers: site estático (dist) + worker/index.js para as rotas dinâmicas.
-// /api/* é repassado ao Netlify (funções das propostas) e /p/<código> abre a página da proposta,
-// então o site e as propostas funcionam tanto no Netlify quanto no Cloudflare.
+// Cloudflare Workers: site estático (dist) + worker/index.ts para as rotas dinâmicas.
+// O site e o painel de propostas rodam aqui: banco D1 (criado sozinho no deploy, sem database_id),
+// limites de pedidos por IP e redirecionamento de www para o domínio principal.
+// Segredos (Settings → Variables and Secrets do Worker): PROPOSTAS_USUARIO, PROPOSTAS_SENHA,
+// ANTHROPIC_API_KEY e, se for usar o aviso no WhatsApp, WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID e AVISO_WHATSAPP_PARA.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "astravox",
-  "main": "worker/index.js",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/p/*"]
+    // O Worker roda em todos os pedidos para poder redirecionar o www; o resto vai direto aos arquivos.
+    "run_worker_first": true
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "astravox-propostas" }],
+  "ratelimits": [
+    { "name": "LIMITE_LOGIN", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LIMITE_PUBLICO", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } },
+    { "name": "LIMITE_IA", "namespace_id": "4103", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LIMITE_AVISO", "namespace_id": "4104", "simple": { "limit": 5, "period": 60 } }
+  ],
+  "vars": {
+    // Origem antiga (Netlify): de onde as propostas são copiadas uma única vez.
+    "NETLIFY_ORIGIN": "https://main--siteastravox.netlify.app",
+    "SITE_URL": "https://astravox.com.br"
   }
 }
