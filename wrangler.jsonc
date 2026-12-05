@@ -17,6 +17,8 @@
     // O Worker roda em todos os pedidos para poder redirecionar o www; o resto vai direto aos arquivos.
     "run_worker_first": true
   },
+  // Registros do Worker (Observability no painel): mostram, por exemplo, a cópia das propostas do Netlify.
+  "observability": { "enabled": true },
   "d1_databases": [{ "binding": "DB", "database_name": "astravox-propostas" }],
   "ratelimits": [
     { "name": "LIMITE_LOGIN", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
