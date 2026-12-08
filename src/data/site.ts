@@ -44,7 +44,7 @@ export const SITE = {
   /** Google Analytics 4 (ex.: G-XXXXXXX). Só carrega após o consentimento de cookies. */
   gaMeasurementId: '', // TODO
   /** Google Tag Manager (campanhas do Google Ads). Carrega com o Modo de Consentimento: sem aceite, sem cookies. */
-  gtmId: 'GTM-KDGVL255',
+  gtmId: 'GTM-TJBK369G',
 };
 
 export const hasWhatsapp = () => SITE.whatsapp.length >= 12;
