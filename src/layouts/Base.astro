@@ -93,6 +93,25 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': grap
 <html lang={SITE.lang} class={tema}>
   <head>
     <meta charset="utf-8" />
+    {SITE.gtmId && (
+      <script is:inline define:vars={{ GTM: SITE.gtmId }}>
+        // Google Tag Manager com Modo de Consentimento v2 (LGPD): tudo começa negado e só
+        // passa a "granted" quando a pessoa aceita no aviso de cookies (ou já aceitou antes).
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        var aceitou = false;
+        try { aceitou = localStorage.getItem('ax-consent') === 'yes'; } catch (e) {}
+        var estado = aceitou ? 'granted' : 'denied';
+        gtag('consent', 'default', { ad_storage: estado, ad_user_data: estado, ad_personalization: estado, analytics_storage: estado, wait_for_update: 500 });
+        gtag('js', new Date());
+        (function (w, d, s, l, i) {
+          w[l] = w[l] || []; w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+          var f = d.getElementsByTagName(s)[0], j = d.createElement(s);
+          j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i;
+          f.parentNode.insertBefore(j, f);
+        })(window, document, 'script', 'dataLayer', GTM);
+      </script>
+    )}
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -131,6 +150,7 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': grap
     <script is:inline>document.documentElement.classList.add('js')</script>
   </head>
   <body>
+    {SITE.gtmId && <noscript><iframe src={`https://www.googletagmanager.com/ns.html?id=${SITE.gtmId}`} height="0" width="0" style="display:none;visibility:hidden" title="Google Tag Manager"></iframe></noscript>}
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
     <Header variant={tema === 'noite' ? 'dark' : headerVariant} />
     <main id="conteudo">

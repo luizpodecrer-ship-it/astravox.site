@@ -149,6 +149,9 @@ else if (!saved && cookie) setTimeout(() => cookie.classList.add('is-visible'), 
 cookie?.querySelectorAll<HTMLButtonElement>('[data-consent]').forEach((b) =>
   b.addEventListener('click', () => {
     localStorage.setItem(KEY, b.dataset.consent!);
+    // Modo de Consentimento (Google Tag Manager / Google Ads)
+    const estado = b.dataset.consent === 'yes' ? 'granted' : 'denied';
+    (window as any).gtag?.('consent', 'update', { ad_storage: estado, ad_user_data: estado, ad_personalization: estado, analytics_storage: estado });
     cookie.classList.remove('is-visible');
     if (b.dataset.consent === 'yes') loadGA();
   }),
@@ -169,4 +172,12 @@ ${d.get('mensagem')}`;
   const phone = form.dataset.wa;
   window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
   (window as any).gtag?.('event', 'generate_lead', { method: 'whatsapp_form' });
+  (window as any).dataLayer?.push({ event: 'formulario_contato' });
+});
+
+/* Cliques no WhatsApp viram evento no Google Tag Manager (para medir conversões do Google Ads) */
+document.addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href*="wa.me/"]');
+  if (!a) return;
+  (window as any).dataLayer?.push({ event: 'clique_whatsapp', pagina: location.pathname });
 });
