@@ -6,6 +6,16 @@ export type Etapa = { titulo: string; dias: number };
 export type Valor = { descricao: string; valor: number };
 /** Formato novo (versão 2): uma entrega por produto. */
 export type Entrega = { produto: string; nome: string; texto: string; inclui: string[]; dias: number; valor: number };
+/** Confirmação de proposta (documento A4 depois do aceite). Uso da Astravox: não vai para o link do cliente. */
+export type Confirmacao = {
+  /** Índices das entregas que o cliente escolheu (todas, se a lista estiver vazia). */
+  itens: number[];
+  pagamento: string;
+  /** Início previsto (AAAA-MM-DD) ou vazio. */
+  inicio: string;
+  mensagem: string;
+  observacoes: string;
+};
 
 export type Proposta = {
   id: string;
@@ -29,6 +39,7 @@ export type Proposta = {
   responsavel: { nome: string; whatsapp: string };
   notasInternas: string; // nunca vai para o cliente
   aceite?: { nome: string; em: string } | null;
+  confirmacao?: Confirmacao | null;
   criadaEm: string;
   atualizadaEm: string;
 };
@@ -101,6 +112,15 @@ export function sanitize(input: any, base: Proposta): Proposta {
     proximosPassos: str(input?.proximosPassos, 2000),
     responsavel: { nome: str(input?.responsavel?.nome, 120), whatsapp: str(input?.responsavel?.whatsapp, 20).replace(/\D/g, '') },
     notasInternas: str(input?.notasInternas, 5000),
+    confirmacao: input?.confirmacao && typeof input.confirmacao === 'object'
+      ? {
+          itens: list(input.confirmacao.itens, (x) => Math.round(num(x)), 12).filter((n) => n >= 0 && n < 12),
+          pagamento: str(input.confirmacao.pagamento, 2000),
+          inicio: /^\d{4}-\d{2}-\d{2}$/.test(input.confirmacao.inicio) ? input.confirmacao.inicio : '',
+          mensagem: str(input.confirmacao.mensagem, 2000),
+          observacoes: str(input.confirmacao.observacoes, 2000),
+        }
+      : base.confirmacao ?? null,
     atualizadaEm: new Date().toISOString(),
   };
 }
@@ -135,7 +155,7 @@ export function blank(): Proposta {
 
 /** Versão pública: sem notas internas e sem o contato do cliente (caso o link seja repassado). */
 export function publicView(p: Proposta) {
-  const { notasInternas, ...rest } = p;
+  const { notasInternas, confirmacao, ...rest } = p;
   return { ...rest, cliente: { nome: p.cliente.nome, empresa: p.cliente.empresa } };
 }
 

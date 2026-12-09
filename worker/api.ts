@@ -86,7 +86,7 @@ export async function api(req: Request, env: Env, ctx: ExecutionContext): Promis
           let p = blank();
           if (validId(body?.duplicarDe)) {
             const src = await db.ler(env.DB, body.duplicarDe);
-            if (src) p = { ...sanitize(normalize(src.p), p), versao: src.p.versao, id: p.id, status: 'rascunho', aceite: null, titulo: `${src.p.titulo} (cópia)`, criadaEm: p.criadaEm };
+            if (src) p = { ...sanitize(normalize(src.p), p), versao: src.p.versao, id: p.id, status: 'rascunho', aceite: null, confirmacao: null, titulo: `${src.p.titulo} (cópia)`, criadaEm: p.criadaEm };
           }
           await db.criar(env.DB, p);
           return json(p, 201);

@@ -2,8 +2,9 @@
 import { renderProposta, brl, diasTxt, h, totalValor, totalPrazo, juntar, primeirosNomes, type Proposta, type Entrega } from './render';
 import { PRODUTOS, RESUMO, type Produto } from '../../data/produtos';
 import { SITE } from '../../data/site';
+import { confirmacaoDe, type Confirmacao } from './confirmacao';
 
-type Prop = Proposta & { cliente: Proposta['cliente'] & { whatsapp: string; email: string }; produtos: string[]; notasInternas: string; entregas: Entrega[] };
+type Prop = Proposta & { confirmacao?: Confirmacao | null } & { cliente: Proposta['cliente'] & { whatsapp: string; email: string }; produtos: string[]; notasInternas: string; entregas: Entrega[] };
 type Resumo = Pick<Proposta, 'id' | 'titulo' | 'status' | 'atualizadaEm' | 'aceite'> & {
   cliente: Prop['cliente'];
   produtos: string[];
@@ -607,6 +608,53 @@ $('f-status').addEventListener('change', (e) => {
   changed();
 });
 
+/* ---------- Confirmação da proposta (A4, depois do aceite) ---------- */
+function conf(): Confirmacao {
+  // Os padrões (pagamento da proposta, agradecimento) só viram dados quando você edita.
+  if (!current!.confirmacao) current!.confirmacao = confirmacaoDe(current!);
+  return current!.confirmacao;
+}
+function renderConfirmacaoForm() {
+  if (!current) return;
+  const box = $('conf');
+  box.hidden = !current.aceite || current.versao !== 2;
+  if (box.hidden) return;
+  const c = confirmacaoDe(current);
+  const entregas = current.entregas.filter((e) => e.nome.trim() || e.texto.trim());
+  $('conf-itens').replaceChildren(...entregas.map((e, i) => {
+    const cb = h('input', { type: 'checkbox' }) as HTMLInputElement;
+    cb.checked = !c.itens.length || c.itens.includes(i);
+    cb.addEventListener('change', () => {
+      const marcados = [...$('conf-itens').querySelectorAll<HTMLInputElement>('input')].map((x, j) => (x.checked ? j : -1)).filter((j) => j >= 0);
+      conf().itens = marcados.length === entregas.length ? [] : marcados;
+      changed();
+    });
+    return h('label', {}, cb, h('b', {}, e.nome || 'Entrega'), h('span', {}, [e.dias ? diasTxt(e.dias) : '', e.valor ? brl(e.valor) : ''].filter(Boolean).join(' · ')));
+  }));
+  form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-conf]').forEach((el) => {
+    el.value = (c as any)[el.dataset.conf!] ?? '';
+    if (el instanceof HTMLTextAreaElement) requestAnimationFrame(() => autoGrow(el));
+  });
+}
+form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-conf]').forEach((el) => {
+  el.addEventListener('input', () => {
+    if (!current) return;
+    (conf() as any)[el.dataset.conf!] = el.value;
+    if (el instanceof HTMLTextAreaElement) autoGrow(el);
+    changed();
+  });
+});
+$('conf-gerar').addEventListener('click', async () => {
+  if (!current) return;
+  const id = current.id;
+  // Abre a janela já no clique (o navegador bloqueia pop-up aberto depois de esperar o salvamento).
+  const win = window.open('about:blank', '_blank');
+  if (dirty) await save(true);
+  if (dirty) { win?.close(); showToast('Não foi possível salvar. Tente de novo.'); return; }
+  const url = `/propostas/confirmacao/?id=${id}`;
+  if (win) win.location.href = url; else location.href = url;
+});
+
 /* ---------- Propostas no formato antigo ---------- */
 /** Converte: produtos viram entregas; valores do investimento são mantidos. */
 function converterV2(p: Prop) {
@@ -653,6 +701,7 @@ function fillForm() {
   status.value = current.status;
   status.disabled = !!current.aceite;
   if (!legado) { renderProducts(); renderEntregas(); renderPagamentos(); }
+  renderConfirmacaoForm();
   const v = current.visualizacoes;
   $('ask-review').hidden = !current.aceite;
   $('views-info').textContent = current.aceite

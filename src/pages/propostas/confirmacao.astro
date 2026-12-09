@@ -1,0 +1,107 @@
+---
+// Confirmação de proposta em A4 (só para quem está logado no painel): /propostas/confirmacao/?id=<código>
+import App from '../../layouts/App.astro';
+---
+<App title="Confirmação de proposta · Astravox">
+  <div class="cf-bar no-print">
+    <a class="cf-btn cf-btn--ghost" href="/propostas/" id="cf-voltar">← Voltar ao painel</a>
+    <span class="cf-bar__tip">No diálogo de impressão, escolha “Salvar como PDF”, papel A4 e margens “Nenhuma”.</span>
+    <button class="cf-btn" type="button" id="cf-pdf" disabled>Salvar em PDF</button>
+  </div>
+  <main class="cf-wrap" id="cf"><p class="cf-msg">Carregando…</p></main>
+</App>
+
+<style is:global>
+  body.app { background: #e9e9ee; }
+  .cf-bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 20px; background: #0b0b10; color: #fff; }
+  .cf-bar__tip { font-size: 13px; color: rgba(255,255,255,.6); flex: 1 1 280px; text-align: center; }
+  .cf-btn { font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 999px; min-height: 42px; padding: 0 20px; background: #D1FF2B; color: #0b0b10; cursor: pointer; display: inline-flex; align-items: center; }
+  .cf-btn:disabled { opacity: .5; cursor: wait; }
+  .cf-btn--ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.25); font-weight: 500; }
+  .cf-wrap { padding: 32px 16px 60px; overflow-x: auto; }
+  .cf-msg { text-align: center; padding: 25vh 20px; color: #6b6b78; }
+  .cf-msg a { text-decoration: underline; }
+
+  /* ---------- Folha A4 ---------- */
+  .cf-page {
+    --ink: #0b0b10; --muted: #6b6b78; --line: #e4e4ea; --lime: #D1FF2B;
+    width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: var(--ink);
+    display: grid; grid-template-columns: 17mm 1fr; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(11,11,16,.18);
+    font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif; font-size: 10pt; line-height: 1.5;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .cf-side { background: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14mm 0 12mm; }
+  .cf-side svg { width: 9mm; height: auto; }
+  .cf-side__url { writing-mode: vertical-rl; transform: rotate(180deg); font-family: 'Geist Mono Variable', monospace; font-size: 7.5pt; letter-spacing: .25em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+  .cf-main { padding: 14mm 16mm 12mm 14mm; display: flex; flex-direction: column; gap: 6.5mm; min-width: 0; }
+  .cf-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
+  .cf-brand svg { height: 9mm; width: auto; display: block; }
+  .cf-meta { display: flex; gap: 8mm; text-align: right; }
+  .cf-meta dt, .cf-label { font-family: 'Geist Mono Variable', monospace; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .cf-meta dd { font-weight: 600; font-size: 10pt; margin: 1mm 0 0; }
+  .cf-title { border-top: 1px solid var(--line); padding-top: 6mm; }
+  .cf-kicker { display: inline-block; font-family: 'Geist Mono Variable', monospace; font-size: 7.5pt; letter-spacing: .16em; text-transform: uppercase; background: var(--lime); padding: 1.2mm 2.6mm; border-radius: 99px; font-weight: 600; }
+  .cf-title h1 { font-family: 'Outfit Variable', sans-serif; font-weight: 600; font-size: 24pt; line-height: 1.08; letter-spacing: -.02em; margin-top: 3.5mm; }
+  .cf-ola h2 { font-family: 'Outfit Variable', sans-serif; font-weight: 600; font-size: 14pt; margin-bottom: 1.5mm; }
+  .cf-ola p, .cf-txt p { margin: 0 0 1.6mm; }
+  .cf-ola p { color: #33333d; }
+  .cf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .cf-box { border: 1px solid var(--line); border-radius: 3mm; padding: 3.6mm 4.2mm; display: flex; flex-direction: column; gap: .8mm; }
+  .cf-box strong { font-size: 11pt; font-weight: 600; }
+  .cf-box > span:not(.cf-label) { color: var(--muted); font-size: 9pt; }
+  .cf-table { width: 100%; border-collapse: collapse; }
+  .cf-table th { font-family: 'Geist Mono Variable', monospace; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; text-align: left; padding: 0 0 2mm; border-bottom: 1.5px solid var(--ink); }
+  .cf-table td { padding: 2.8mm 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .cf-table th:not(:first-child), .cf-table td:not(:first-child) { text-align: right; white-space: nowrap; padding-left: 5mm; }
+  .cf-table td strong { font-weight: 600; display: block; }
+  .cf-inclui { display: block; color: var(--muted); font-size: 8.5pt; margin-top: .6mm; }
+  .cf-table tfoot td { border-bottom: 0; padding-top: 3.5mm; font-weight: 600; }
+  .cf-total { background: var(--lime); padding: 1mm 2.6mm; border-radius: 99px; font-size: 11.5pt; }
+  .cf-obs { display: flex; flex-direction: column; gap: 1mm; color: #33333d; }
+  .cf-foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 4.5mm; display: flex; flex-direction: column; gap: 2.5mm; }
+  .cf-sign { display: flex; flex-direction: column; }
+  .cf-sign strong { font-family: 'Outfit Variable', sans-serif; font-size: 12pt; font-weight: 600; }
+  .cf-sign span { color: var(--muted); font-size: 9pt; }
+  .cf-legal { font-size: 7.5pt; color: var(--muted); }
+
+  @page { size: A4; margin: 0; }
+  @media print {
+    html, body.app { background: #fff; }
+    .cf-wrap { padding: 0; overflow: visible; }
+    .cf-page { box-shadow: none; margin: 0; }
+  }
+</style>
+
+<script>
+  import { renderConfirmacao, codigo } from '../../scripts/proposta/confirmacao';
+
+  const root = document.getElementById('cf')!;
+  const pdf = document.getElementById('cf-pdf') as HTMLButtonElement;
+  const id = new URLSearchParams(location.search).get('id') ?? '';
+  const voltar = document.getElementById('cf-voltar') as HTMLAnchorElement;
+  if (/^[A-Za-z0-9_-]{16}$/.test(id)) voltar.href = `/propostas/?id=${id}`;
+
+  function aviso(texto: string, link = false) {
+    const p = document.createElement('p');
+    p.className = 'cf-msg';
+    p.append(texto);
+    if (link) { const a = document.createElement('a'); a.href = '/propostas/'; a.textContent = 'Entrar no painel'; p.append(' ', a); }
+    root.replaceChildren(p);
+  }
+
+  (async () => {
+    if (!/^[A-Za-z0-9_-]{16}$/.test(id)) return aviso('Proposta não informada.');
+    const r = await fetch(`/api/admin/propostas/${id}`, { credentials: 'same-origin' }).catch(() => null);
+    if (!r) return aviso('Sem conexão. Tente de novo.');
+    if (r.status === 401) return aviso('Sua sessão expirou.', true);
+    if (!r.ok) return aviso('Proposta não encontrada.');
+    const p = await r.json();
+    root.replaceChildren(renderConfirmacao(p));
+    // Nome do arquivo PDF sugerido pelo navegador.
+    document.title = `Confirmação ${codigo(p.id)} - ${p.cliente.empresa || p.cliente.nome || 'Cliente'} - Astravox`;
+    await document.fonts.ready;
+    pdf.disabled = false;
+  })();
+  pdf.addEventListener('click', () => window.print());
+</script>

@@ -144,6 +144,12 @@ try {
   check('aceite repetido mantém o primeiro', r.data.aceite.nome === 'Maria Souza');
   r = await call('PUT', `/api/admin/propostas/${id}`, { body: { ...p, status: 'enviada' } });
   check('editor não apaga o aceite', r.data.aceite?.nome === 'Maria Souza' && r.data.status === 'aceita');
+  r = await call('PUT', `/api/admin/propostas/${id}`, { body: { ...p, confirmacao: { itens: [0, '1', 99], pagamento: 'Pix', inicio: '2026-12-15', mensagem: 'Obrigado', observacoes: '', extra: 1 } } });
+  check('salva a confirmação', r.status === 200 && JSON.stringify(r.data.confirmacao) === JSON.stringify({ itens: [0, 1], pagamento: 'Pix', inicio: '2026-12-15', mensagem: 'Obrigado', observacoes: '' }));
+  r = await call('PUT', `/api/admin/propostas/${id}`, { body: { ...p } });
+  check('editor antigo não apaga a confirmação', r.data.confirmacao?.pagamento === 'Pix');
+  r = await call('GET', `/api/p/${id}`, { cookie: false });
+  check('confirmação não vai para o link do cliente', r.status === 200 && !('confirmacao' in r.data));
 
   r = await call('POST', '/api/admin/propostas', { body: { duplicarDe: antiga.id } });
   check('duplicar proposta antiga mantém o formato', r.status === 201 && r.data.versao === undefined && r.data.titulo.endsWith('(cópia)') && r.data.aceite === null);
