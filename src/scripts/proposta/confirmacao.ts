@@ -1,10 +1,30 @@
 // Confirmação de proposta: documento de uma página A4, gerado depois do aceite.
+// Usado pelo editor da confirmação (/propostas/confirmacao/) e pela página do cliente (/p/<código>/confirmacao).
 // Todo texto entra via textContent (função h), nunca innerHTML.
 import { SYMBOL_PATH, WORD_PATH, LIME } from '../../data/logo';
-import { brl, dataBR, diasTxt, entregasValidas, h, primeirosNomes, type Entrega, type Proposta } from './render';
+import { brl, dataBR, diasTxt, entregasValidas, h, juntar, primeirosNomes, type Entrega, type Proposta } from './render';
 
-export type Confirmacao = { itens: number[]; pagamento: string; inicio: string; mensagem: string; observacoes: string };
-export type PropostaConf = Proposta & { confirmacao?: Confirmacao | null };
+export type Confirmacao = {
+  itens: number[];
+  meios: string[];
+  parcelas: number;
+  entrada: number;
+  desconto: number;
+  detalhe: string;
+  inicio: string;
+  mensagem: string;
+  observacoes: string;
+  emitidaEm: string;
+};
+export type PropostaConf = Proposta & { cliente: Proposta['cliente'] & { whatsapp?: string }; confirmacao?: (Partial<Confirmacao> & { pagamento?: string }) | null };
+
+export const MEIOS: { id: string; nome: string }[] = [
+  { id: 'pix', nome: 'Pix' },
+  { id: 'ted', nome: 'TED / transferência' },
+  { id: 'boleto', nome: 'Boleto' },
+  { id: 'cartao', nome: 'Cartão de crédito' },
+  { id: 'dinheiro', nome: 'Dinheiro' },
+];
 
 /** Código curto e legível da proposta, para citar no documento e no WhatsApp. */
 export const codigo = (id: string) => `AX-${id.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}`;
@@ -12,28 +32,54 @@ export const codigo = (id: string) => `AX-${id.replace(/[^A-Za-z0-9]/g, '').slic
 export function mensagemPadrao(p: Proposta) {
   const empresa = p.cliente.empresa.trim();
   return `Obrigado por aceitar a proposta da Astravox${empresa ? ` para a ${empresa}` : ''}. `
-    + 'Este documento confirma o que combinamos: o que vamos entregar, os valores e a forma de pagamento. '
+    + 'Este documento confirma o que combinamos: o que vamos entregar, o valor e a forma de pagamento. '
     + 'A partir de agora, seguimos juntos e você acompanha cada etapa com a gente.';
 }
 
-/** Confirmação com os padrões preenchidos (nada é salvo até você editar e salvar). */
+/** Confirmação com os padrões preenchidos (nada é salvo até você clicar em Salvar). */
 export function confirmacaoDe(p: PropostaConf): Confirmacao {
-  const c = p.confirmacao;
+  const c = p.confirmacao ?? {};
   return {
-    itens: c?.itens ?? [],
-    pagamento: c?.pagamento?.trim() ? c.pagamento : p.pagamento,
-    inicio: c?.inicio ?? '',
-    mensagem: c?.mensagem?.trim() ? c.mensagem : mensagemPadrao(p),
-    observacoes: c?.observacoes ?? '',
+    itens: c.itens ?? [],
+    meios: c.meios ?? ['pix'],
+    parcelas: c.parcelas || 1,
+    entrada: c.entrada ?? 0,
+    desconto: c.desconto ?? 0,
+    // Sem confirmação salva, começa com a condição escrita na proposta.
+    detalhe: c.detalhe ?? c.pagamento ?? (p.confirmacao ? '' : p.pagamento),
+    inicio: c.inicio ?? '',
+    mensagem: c.mensagem?.trim() ? c.mensagem : mensagemPadrao(p),
+    observacoes: c.observacoes ?? '',
+    emitidaEm: c.emitidaEm ?? '',
   };
 }
 
 /** Entregas escolhidas pelo cliente (lista vazia = todas). */
-export function entregasEscolhidas(p: PropostaConf): Entrega[] {
+export function entregasEscolhidas(p: PropostaConf, c = confirmacaoDe(p)): Entrega[] {
   const todas = entregasValidas(p);
-  const sel = confirmacaoDe(p).itens;
-  const escolhidas = sel.length ? todas.filter((_, i) => sel.includes(i)) : todas;
+  const escolhidas = c.itens.length ? todas.filter((_, i) => c.itens.includes(i)) : todas;
   return escolhidas.length ? escolhidas : todas;
+}
+
+const cent = (n: number) => Math.round(n * 100) / 100;
+
+/** Valores e a frase do pagamento ("3x de R$ 2.766,67", "Entrada de … + 2x de …"). */
+export function calculo(p: PropostaConf, c = confirmacaoDe(p)) {
+  const itens = entregasEscolhidas(p, c);
+  const bruto = cent(itens.reduce((s, e) => s + (e.valor || 0), 0));
+  const desconto = cent(bruto * (c.desconto || 0) / 100);
+  const total = cent(bruto - desconto);
+  const prazo = itens.reduce((s, e) => s + (e.dias || 0), 0);
+  const entrada = cent(total * (c.entrada || 0) / 100);
+  const resto = cent(total - entrada);
+  const n = Math.max(1, c.parcelas || 1);
+  const parcela = (v: number) => (n === 1 ? brl(v) : `${n}x de ${brl(cent(v / n))}`);
+  let principal: string;
+  if (!total) principal = 'Valor a combinar';
+  else if (entrada && resto > 0) principal = `Entrada de ${brl(entrada)} + ${parcela(resto)}`;
+  else principal = n === 1 ? `À vista: ${brl(total)}` : `${n}x de ${brl(cent(total / n))}`;
+  const meios = juntar(c.meios.map((m) => MEIOS.find((x) => x.id === m)?.nome ?? m)).replace(/ e ([^,]+)$/, ' ou $1');
+  return { itens, bruto, desconto, total, prazo, entrada, resto, principal, meios };
 }
 
 function logo(full: boolean, cor: string) {
@@ -56,7 +102,7 @@ function logo(full: boolean, cor: string) {
   return svg;
 }
 
-const fone = (d: string) => {
+export const fone = (d: string) => {
   const n = d.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
   return n.length === 11 ? `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}` : n.length === 10 ? `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}` : d;
 };
@@ -69,12 +115,10 @@ function texto(t: string) {
   });
 }
 
-/** Folha A4 da confirmação. `hoje` = data de emissão (padrão: agora). */
-export function renderConfirmacao(p: PropostaConf, hoje = new Date()) {
-  const c = confirmacaoDe(p);
-  const itens = entregasEscolhidas(p);
-  const total = itens.reduce((s, e) => s + (e.valor || 0), 0);
-  const prazo = itens.reduce((s, e) => s + (e.dias || 0), 0);
+/** Folha A4 da confirmação. */
+export function renderConfirmacao(p: PropostaConf, c = confirmacaoDe(p)) {
+  const k = calculo(p, c);
+  const emitida = c.emitidaEm ? new Date(c.emitidaEm) : new Date();
   const aceiteEm = p.aceite ? new Date(p.aceite.em) : null;
   const nomes = primeirosNomes(p.aceite?.nome || p.cliente.nome);
 
@@ -84,7 +128,7 @@ export function renderConfirmacao(p: PropostaConf, hoje = new Date()) {
     h('div', { class: 'cf-brand' }, logo(true, '#0b0b10')),
     h('dl', { class: 'cf-meta' },
       h('div', {}, h('dt', {}, 'Documento'), h('dd', {}, codigo(p.id))),
-      h('div', {}, h('dt', {}, 'Emitido em'), h('dd', {}, hoje.toLocaleDateString('pt-BR'))),
+      h('div', {}, h('dt', {}, 'Emitido em'), h('dd', {}, emitida.toLocaleDateString('pt-BR'))),
     ),
   );
 
@@ -100,28 +144,38 @@ export function renderConfirmacao(p: PropostaConf, hoje = new Date()) {
       h('strong', {}, p.cliente.nome || '—'),
       p.cliente.empresa ? h('span', {}, p.cliente.empresa) : null),
     h('div', { class: 'cf-box' }, h('span', { class: 'cf-label' }, 'Aceite'),
-      p.aceite ? h('strong', {}, p.aceite.nome) : h('strong', {}, 'Aguardando aceite'),
+      h('strong', {}, p.aceite ? p.aceite.nome : 'Aguardando aceite'),
       aceiteEm ? h('span', {}, `${aceiteEm.toLocaleDateString('pt-BR')} às ${aceiteEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, pelo link da proposta`) : null),
   );
 
+  const tfoot: Node[] = [];
+  if (k.desconto) {
+    tfoot.push(h('tr', { class: 'cf-sub' }, h('td', {}, 'Subtotal'), h('td', {}), h('td', {}, brl(k.bruto))));
+    tfoot.push(h('tr', { class: 'cf-sub' }, h('td', {}, `Desconto (${String(c.desconto).replace('.', ',')}%)`), h('td', {}), h('td', {}, `− ${brl(k.desconto)}`)));
+  }
+  if (k.total) tfoot.push(h('tr', {}, h('td', {}, 'Total'), h('td', {}, k.prazo ? `${diasTxt(k.prazo)} úteis` : ''), h('td', {}, h('span', { class: 'cf-total' }, brl(k.total)))));
+
   const tabela = h('table', { class: 'cf-table' },
     h('thead', {}, h('tr', {}, h('th', {}, 'O que vamos entregar'), h('th', {}, 'Prazo'), h('th', {}, 'Valor'))),
-    h('tbody', {}, itens.map((e) => {
-      const tags = e.inclui.filter((t) => t.trim());
+    h('tbody', {}, k.itens.map((e) => {
+      const tags = e.inclui.filter((t) => t.trim()).slice(0, 5);
       return h('tr', {},
         h('td', {}, h('strong', {}, e.nome || 'Entrega'), tags.length ? h('span', { class: 'cf-inclui' }, tags.join(' · ')) : null),
         h('td', {}, e.dias ? `${diasTxt(e.dias)} úteis` : '—'),
         h('td', {}, e.valor ? brl(e.valor) : '—'),
       );
     })),
-    total ? h('tfoot', {}, h('tr', {}, h('td', {}, 'Total'), h('td', {}, prazo ? `${diasTxt(prazo)} úteis` : ''), h('td', {}, h('span', { class: 'cf-total' }, brl(total))))) : null,
+    tfoot.length ? h('tfoot', {}, tfoot) : null,
   );
 
   const condicoes = h('div', { class: 'cf-grid' },
-    h('div', { class: 'cf-box' }, h('span', { class: 'cf-label' }, 'Forma de pagamento'), h('div', { class: 'cf-txt' }, ...texto(c.pagamento.trim() || 'A combinar.'))),
+    h('div', { class: 'cf-box cf-box--pag' }, h('span', { class: 'cf-label' }, 'Forma de pagamento'),
+      h('strong', {}, k.principal),
+      k.meios ? h('span', {}, `Via ${k.meios}`) : null,
+      c.detalhe.trim() ? h('div', { class: 'cf-txt' }, ...texto(c.detalhe)) : null),
     h('div', { class: 'cf-box' }, h('span', { class: 'cf-label' }, 'Início previsto'),
       h('strong', {}, c.inicio ? dataBR(c.inicio) : 'A combinar'),
-      prazo ? h('span', {}, `Prazo estimado: ${diasTxt(prazo)} úteis a partir do início.`) : null),
+      k.prazo ? h('span', {}, `Prazo estimado: ${diasTxt(k.prazo)} úteis a partir do início.`) : null),
   );
 
   const obs = c.observacoes.trim() ? h('section', { class: 'cf-obs' }, h('span', { class: 'cf-label' }, 'Observações'), h('div', { class: 'cf-txt' }, ...texto(c.observacoes))) : null;

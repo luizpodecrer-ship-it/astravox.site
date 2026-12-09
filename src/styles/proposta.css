@@ -78,7 +78,9 @@
 .pp-sign { text-align: center; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 36px 0 10px; }
 
 @media print {
-  @page { margin: 14mm; }
+  /* Página nomeada: a margem vale só para a proposta (a confirmação em A4 imprime sem margem). */
+  @page proposta { margin: 14mm; }
+  .pp { page: proposta; }
   .no-print { display: none !important; }
   .pp-cover, .pp-total, .pp-total-time, .pp-check { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .pp-section, .pp-card, .pp-timeline li, .pp-table tr { break-inside: avoid; }

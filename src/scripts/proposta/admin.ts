@@ -2,7 +2,7 @@
 import { renderProposta, brl, diasTxt, h, totalValor, totalPrazo, juntar, primeirosNomes, type Proposta, type Entrega } from './render';
 import { PRODUTOS, RESUMO, type Produto } from '../../data/produtos';
 import { SITE } from '../../data/site';
-import { confirmacaoDe, type Confirmacao } from './confirmacao';
+import { type Confirmacao } from './confirmacao';
 
 type Prop = Proposta & { confirmacao?: Confirmacao | null } & { cliente: Proposta['cliente'] & { whatsapp: string; email: string }; produtos: string[]; notasInternas: string; entregas: Entrega[] };
 type Resumo = Pick<Proposta, 'id' | 'titulo' | 'status' | 'atualizadaEm' | 'aceite'> & {
@@ -133,6 +133,7 @@ async function loadList() {
       edit.addEventListener('click', (e) => { e.preventDefault(); go(p.id); });
       const aval = p.aceite ? h('button', { class: 'btn btn--accent btn--sm', type: 'button', title: 'Abre o WhatsApp do cliente com o link de avaliação no Google' }, '★ Pedir avaliação') : null;
       aval?.addEventListener('click', () => pedirAvaliacao(p as unknown as Prop));
+      const conf = p.aceite ? h('a', { class: 'btn btn--ghost btn--sm', href: `/propostas/confirmacao/?id=${p.id}`, title: 'Confirmação da proposta em A4 (PDF e WhatsApp)' }, '✓ Confirmação') : null;
       const del = h('button', { class: 'btn btn--ghost btn--sm ad-del', type: 'button', title: 'Excluir esta proposta' }, 'Excluir');
       del.addEventListener('click', async () => {
         const quem = [p.cliente.nome, p.cliente.empresa].filter(Boolean).join(' · ');
@@ -148,7 +149,7 @@ async function loadList() {
       title.addEventListener('click', (e) => { e.preventDefault(); go(p.id); });
       return h('article', { class: 'ad-card' },
         h('h2', {}, title),
-        h('div', { class: 'ad-card__actions' }, aval, ver, edit, copy, dup, del),
+        h('div', { class: 'ad-card__actions' }, aval, conf, ver, edit, copy, dup, del),
         h('div', { class: 'ad-card__meta' },
           h('span', { class: `ad-pill ad-pill--${p.status}` }, STATUS[p.status]),
           [p.cliente.nome, p.cliente.empresa].filter(Boolean).join(' · ') || 'Sem cliente',
@@ -608,52 +609,26 @@ $('f-status').addEventListener('change', (e) => {
   changed();
 });
 
-/* ---------- Confirmação da proposta (A4, depois do aceite) ---------- */
-function conf(): Confirmacao {
-  // Os padrões (pagamento da proposta, agradecimento) só viram dados quando você edita.
-  if (!current!.confirmacao) current!.confirmacao = confirmacaoDe(current!);
-  return current!.confirmacao;
-}
+/* ---------- Confirmação da proposta (A4, depois do aceite): editor próprio ---------- */
+const confUrl = (id: string) => `/propostas/confirmacao/?id=${id}`;
 function renderConfirmacaoForm() {
   if (!current) return;
-  const box = $('conf');
-  box.hidden = !current.aceite || current.versao !== 2;
-  if (box.hidden) return;
-  const c = confirmacaoDe(current);
-  const entregas = current.entregas.filter((e) => e.nome.trim() || e.texto.trim());
-  $('conf-itens').replaceChildren(...entregas.map((e, i) => {
-    const cb = h('input', { type: 'checkbox' }) as HTMLInputElement;
-    cb.checked = !c.itens.length || c.itens.includes(i);
-    cb.addEventListener('change', () => {
-      const marcados = [...$('conf-itens').querySelectorAll<HTMLInputElement>('input')].map((x, j) => (x.checked ? j : -1)).filter((j) => j >= 0);
-      conf().itens = marcados.length === entregas.length ? [] : marcados;
-      changed();
-    });
-    return h('label', {}, cb, h('b', {}, e.nome || 'Entrega'), h('span', {}, [e.dias ? diasTxt(e.dias) : '', e.valor ? brl(e.valor) : ''].filter(Boolean).join(' · ')));
-  }));
-  form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-conf]').forEach((el) => {
-    el.value = (c as any)[el.dataset.conf!] ?? '';
-    if (el instanceof HTMLTextAreaElement) requestAnimationFrame(() => autoGrow(el));
-  });
+  const ok = !!current.aceite && current.versao === 2;
+  $('conf').hidden = !ok;
+  $('conf-top').hidden = !ok;
+  const emitida = !!current.confirmacao?.emitidaEm;
+  $('conf-status').textContent = emitida
+    ? `Emitida em ${fmtDate(current.confirmacao!.emitidaEm)}. O cliente vê pelo link /p/${current.id}/confirmacao.`
+    : 'Ainda não emitida.';
+  $('conf-gerar').textContent = emitida ? 'Abrir confirmação' : 'Criar confirmação';
 }
-form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-conf]').forEach((el) => {
-  el.addEventListener('input', () => {
-    if (!current) return;
-    (conf() as any)[el.dataset.conf!] = el.value;
-    if (el instanceof HTMLTextAreaElement) autoGrow(el);
-    changed();
-  });
-});
-$('conf-gerar').addEventListener('click', async () => {
+async function abrirConfirmacao() {
   if (!current) return;
-  const id = current.id;
-  // Abre a janela já no clique (o navegador bloqueia pop-up aberto depois de esperar o salvamento).
-  const win = window.open('about:blank', '_blank');
   if (dirty) await save(true);
-  if (dirty) { win?.close(); showToast('Não foi possível salvar. Tente de novo.'); return; }
-  const url = `/propostas/confirmacao/?id=${id}`;
-  if (win) win.location.href = url; else location.href = url;
-});
+  location.href = confUrl(current.id);
+}
+$('conf-gerar').addEventListener('click', abrirConfirmacao);
+$('conf-top').addEventListener('click', abrirConfirmacao);
 
 /* ---------- Propostas no formato antigo ---------- */
 /** Converte: produtos viram entregas; valores do investimento são mantidos. */

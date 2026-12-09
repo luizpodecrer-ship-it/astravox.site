@@ -1,0 +1,58 @@
+---
+// Confirmação da proposta para o cliente: /p/<código>/confirmacao (o Worker aponta para esta página).
+import App from '../../layouts/App.astro';
+import '../../styles/confirmacao.css';
+---
+<App title="Confirmação de proposta · Astravox">
+  <div class="cc-bar no-print" id="cc-bar" hidden>
+    <span>Confirmação de proposta · Astravox</span>
+    <button class="cc-btn" type="button" id="cc-pdf">↓ Baixar PDF</button>
+  </div>
+  <main class="cc-stage" id="cc"><p class="cc-msg">Carregando…</p></main>
+</App>
+
+<style is:global>
+  body.app { background: #e9e9ee; overflow-x: clip; }
+  .cc-bar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 18px; background: #0b0b10; color: #fff; font-size: 14px; }
+  .cc-bar[hidden] { display: none; }
+  .cc-bar span { font-size: 13px; color: rgba(255,255,255,.75); }
+  .cc-btn { white-space: nowrap; font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 999px; min-height: 44px; padding: 0 20px; background: #D1FF2B; color: #0b0b10; cursor: pointer; }
+  .cc-stage { padding: 24px 12px 50px; overflow: hidden; }
+  .cc-stage .cf-page { transform-origin: top left; }
+  .cc-msg { text-align: center; padding: 30vh 20px; color: #6b6b78; }
+  @media print { .cc-stage { padding: 0; overflow: visible; height: auto !important; } }
+</style>
+
+<script>
+  import { renderConfirmacao, codigo } from '../../scripts/proposta/confirmacao';
+
+  const id = location.pathname.split('/').filter(Boolean)[1] ?? '';
+  const stage = document.getElementById('cc')!;
+
+  function ajustar() {
+    const folha = stage.querySelector<HTMLElement>('.cf-page');
+    if (!folha) return;
+    folha.style.transform = ''; folha.style.marginLeft = ''; stage.style.height = '';
+    const k = Math.min(1, (stage.clientWidth - 24) / folha.offsetWidth);
+    if (k < 1) { folha.style.transform = `scale(${k})`; folha.style.marginLeft = '0'; stage.style.height = `${folha.offsetHeight * k + 74}px`; }
+  }
+  addEventListener('resize', ajustar);
+
+  (async () => {
+    const r = await fetch(`/api/p/${encodeURIComponent(id)}/confirmacao`, { cache: 'no-store' }).catch(() => null);
+    if (!r?.ok) {
+      const m = document.createElement('p');
+      m.className = 'cc-msg';
+      m.textContent = r ? 'Confirmação não encontrada. Fale com a Astravox.' : 'Sem conexão. Tente de novo.';
+      stage.replaceChildren(m);
+      return;
+    }
+    const p = await r.json();
+    stage.replaceChildren(renderConfirmacao(p));
+    document.title = `Confirmação ${codigo(p.id)} - ${p.cliente.empresa || p.cliente.nome || 'Cliente'} - Astravox`;
+    document.getElementById('cc-bar')!.hidden = false;
+    await document.fonts.ready;
+    ajustar();
+  })();
+  document.getElementById('cc-pdf')!.addEventListener('click', () => window.print());
+</script>

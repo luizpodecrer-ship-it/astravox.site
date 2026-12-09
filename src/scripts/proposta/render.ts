@@ -25,6 +25,8 @@ export type Proposta = {
   proximosPassos: string;
   responsavel: { nome: string; whatsapp: string };
   aceite?: { nome: string; em: string } | null;
+  /** A Astravox já emitiu a confirmação (página /p/<código>/confirmacao). */
+  confirmada?: boolean;
   atualizadaEm: string;
   notasInternas?: string;
 };
@@ -250,6 +252,11 @@ function rodape(p: Proposta, opts: RenderOptions, convite: string) {
     add(
       h('div', { class: 'pp-accepted' }, h('span', { class: 'pp-check pp-check--big', 'aria-hidden': 'true' }, '✓'),
         h('div', {}, h('strong', {}, 'Proposta aceita'), h('p', {}, `por ${p.aceite.nome} em ${new Date(p.aceite.em).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })}`))),
+      p.confirmada
+        ? h('div', { class: 'pp-next' },
+            h('p', {}, 'A confirmação da proposta, com o que foi combinado e a forma de pagamento, já está disponível:'),
+            h('a', { class: 'pp-btn', href: `/p/${p.id}/confirmacao` }, 'Ver confirmação da proposta'))
+        : null,
       waAprovada
         ? h('div', { class: 'pp-next' },
             h('p', {}, 'Avise a Astravox para combinarmos os próximos passos:'),

@@ -6,16 +6,44 @@ export type Etapa = { titulo: string; dias: number };
 export type Valor = { descricao: string; valor: number };
 /** Formato novo (versão 2): uma entrega por produto. */
 export type Entrega = { produto: string; nome: string; texto: string; inclui: string[]; dias: number; valor: number };
-/** Confirmação de proposta (documento A4 depois do aceite). Uso da Astravox: não vai para o link do cliente. */
+/** Confirmação de proposta (documento A4 depois do aceite). Só vai ao cliente depois de emitida. */
 export type Confirmacao = {
   /** Índices das entregas que o cliente escolheu (todas, se a lista estiver vazia). */
   itens: number[];
-  pagamento: string;
+  /** Meios de pagamento combinados: pix, ted, boleto, cartao, dinheiro. */
+  meios: string[];
+  /** Número de parcelas (1 = à vista), depois da entrada, se houver. */
+  parcelas: number;
+  /** Entrada em % do total (0 = sem entrada). */
+  entrada: number;
+  /** Desconto em % sobre o total (0 = sem desconto). */
+  desconto: number;
+  /** Detalhe livre do pagamento (ex.: "restante na entrega"). */
+  detalhe: string;
   /** Início previsto (AAAA-MM-DD) ou vazio. */
   inicio: string;
   mensagem: string;
   observacoes: string;
+  /** Quando foi salva pela primeira vez (a partir daí o link do cliente abre). */
+  emitidaEm: string;
 };
+export const MEIOS = ['pix', 'ted', 'boleto', 'cartao', 'dinheiro'] as const;
+
+export function sanitizeConfirmacao(c: any, antes?: Confirmacao | null): Confirmacao {
+  const n = (v: unknown, min: number, max: number) => Math.max(min, Math.min(max, num(v)));
+  return {
+    itens: [...new Set(list(c?.itens, (x) => Math.round(num(x)), 12))].filter((i) => i >= 0 && i < 12),
+    meios: list(c?.meios, (x) => str(x, 20), 5).filter((m) => (MEIOS as readonly string[]).includes(m)),
+    parcelas: Math.round(n(c?.parcelas ?? 1, 1, 24)),
+    entrada: n(c?.entrada, 0, 100),
+    desconto: n(c?.desconto, 0, 100),
+    detalhe: str(c?.detalhe ?? c?.pagamento, 600),
+    inicio: /^\d{4}-\d{2}-\d{2}$/.test(c?.inicio) ? c.inicio : '',
+    mensagem: str(c?.mensagem, 2000),
+    observacoes: str(c?.observacoes, 2000),
+    emitidaEm: antes?.emitidaEm || '',
+  };
+}
 
 export type Proposta = {
   id: string;
@@ -112,15 +140,8 @@ export function sanitize(input: any, base: Proposta): Proposta {
     proximosPassos: str(input?.proximosPassos, 2000),
     responsavel: { nome: str(input?.responsavel?.nome, 120), whatsapp: str(input?.responsavel?.whatsapp, 20).replace(/\D/g, '') },
     notasInternas: str(input?.notasInternas, 5000),
-    confirmacao: input?.confirmacao && typeof input.confirmacao === 'object'
-      ? {
-          itens: list(input.confirmacao.itens, (x) => Math.round(num(x)), 12).filter((n) => n >= 0 && n < 12),
-          pagamento: str(input.confirmacao.pagamento, 2000),
-          inicio: /^\d{4}-\d{2}-\d{2}$/.test(input.confirmacao.inicio) ? input.confirmacao.inicio : '',
-          mensagem: str(input.confirmacao.mensagem, 2000),
-          observacoes: str(input.confirmacao.observacoes, 2000),
-        }
-      : base.confirmacao ?? null,
+    // A confirmação tem rota própria (PUT …/confirmacao); o editor da proposta nunca a altera.
+    confirmacao: base.confirmacao ?? null,
     atualizadaEm: new Date().toISOString(),
   };
 }
@@ -156,7 +177,7 @@ export function blank(): Proposta {
 /** Versão pública: sem notas internas e sem o contato do cliente (caso o link seja repassado). */
 export function publicView(p: Proposta) {
   const { notasInternas, confirmacao, ...rest } = p;
-  return { ...rest, cliente: { nome: p.cliente.nome, empresa: p.cliente.empresa } };
+  return { ...rest, cliente: { nome: p.cliente.nome, empresa: p.cliente.empresa }, confirmada: !!confirmacao?.emitidaEm };
 }
 
 /** Propostas antigas (antes dos campos novos) continuam abrindo. */

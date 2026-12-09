@@ -8,7 +8,7 @@ import { lerEnv } from './env';
 import { autenticado, conferirLogin, credenciais, guarda, json, novaSessao, sairSessao } from './auth';
 import * as db from './db';
 import { garantirImportacao } from './importar';
-import { blank, normalize, publicView, sanitize, validId, type Proposta } from '../shared/propostas';
+import { blank, normalize, publicView, sanitize, sanitizeConfirmacao, validId, type Proposta } from '../shared/propostas';
 import { escreverTexto } from '../shared/ia';
 import { avisoConfigurado, enviarAvisoWhatsApp } from '../shared/avisos';
 
@@ -67,7 +67,7 @@ export async function api(req: Request, env: Env, ctx: ExecutionContext): Promis
     }
 
     /* ---------- Painel: propostas ---------- */
-    const mAdmin = path.match(/^\/api\/admin\/propostas(?:\/([^/]+))?$/);
+    const mAdmin = path.match(/^\/api\/admin\/propostas(?:\/([^/]+))?(\/confirmacao)?$/);
     if (mAdmin) {
       const negado = await guarda(env, req);
       if (negado) return negado;
@@ -97,6 +97,23 @@ export async function api(req: Request, env: Env, ctx: ExecutionContext): Promis
       const atual = await db.ler(env.DB, id);
       if (!atual) return json({ error: 'not_found' }, 404);
       const current = normalize(atual.p);
+      if (mAdmin[2]) {
+        if (req.method !== 'PUT') return json({ error: 'method' }, 405);
+        if (!current.aceite) return json({ error: 'sem_aceite' }, 409);
+        let body: any;
+        try { body = await req.json(); } catch { return json({ error: 'json' }, 400); }
+        // Só a confirmação muda: o resto da proposta é relido do banco, para não desfazer outra edição.
+        for (let tentativa = 0; tentativa < 3; tentativa++) {
+          const base = tentativa ? await db.ler(env.DB, id) : atual;
+          if (!base) return json({ error: 'not_found' }, 404);
+          const p = normalize(base.p);
+          const confirmacao = sanitizeConfirmacao(body, p.confirmacao);
+          confirmacao.emitidaEm ||= new Date().toISOString();
+          const next = { ...p, confirmacao, atualizadaEm: new Date().toISOString() };
+          if (await db.salvarSe(env.DB, next, base.rev)) return json(next);
+        }
+        return json({ error: 'retry' }, 409);
+      }
       if (req.method === 'GET') return json({ ...current, visualizacoes: await db.visitas(env.DB, id) });
       if (req.method === 'PUT') {
         let body: any;
@@ -109,6 +126,7 @@ export async function api(req: Request, env: Env, ctx: ExecutionContext): Promis
         if (!(await db.salvarSe(env.DB, next, atual.rev))) {
           const releitura = await db.ler(env.DB, id);
           if (releitura?.p.aceite) { next.aceite = releitura.p.aceite; next.status = 'aceita'; }
+          if (releitura) next.confirmacao = releitura.p.confirmacao ?? null;
           await db.salvar(env.DB, next);
         }
         return json(next);
@@ -118,7 +136,7 @@ export async function api(req: Request, env: Env, ctx: ExecutionContext): Promis
     }
 
     /* ---------- Cliente: proposta por link ---------- */
-    const mPub = path.match(/^\/api\/p\/([^/]+)(\/aceite)?$/);
+    const mPub = path.match(/^\/api\/p\/([^/]+)(\/aceite|\/confirmacao)?$/);
     if (mPub) {
       if (!(await dentroDoLimite(env.LIMITE_PUBLICO, req, 'p'))) return muitos();
       const id = mPub[1];
@@ -130,6 +148,11 @@ export async function api(req: Request, env: Env, ctx: ExecutionContext): Promis
       // Rascunhos só abrem para quem está logado (prévia do próprio editor).
       if (p.status === 'rascunho' && !logado) return json({ error: 'not_found' }, 404);
 
+      if (mPub[2] === '/confirmacao') {
+        if (req.method !== 'GET') return json({ error: 'method' }, 405);
+        if (!p.aceite || !p.confirmacao?.emitidaEm) return json({ error: 'not_found' }, 404);
+        return json({ ...publicView(p), confirmacao: p.confirmacao });
+      }
       if (!mPub[2] && req.method === 'GET') {
         if (url.searchParams.get('v') === '1' && !logado) {
           const cf = (req as Request & { cf?: { city?: string; country?: string } }).cf;
@@ -137,7 +160,7 @@ export async function api(req: Request, env: Env, ctx: ExecutionContext): Promis
         }
         return json(publicView(p));
       }
-      if (mPub[2] && req.method === 'POST') {
+      if (mPub[2] === '/aceite' && req.method === 'POST') {
         if (!(req.headers.get('content-type') ?? '').includes('application/json')) return json({ error: 'content-type' }, 415);
         if (p.aceite) return json(publicView(p));
         if (p.status === 'recusada') return json({ error: 'closed' }, 409);

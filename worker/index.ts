@@ -41,7 +41,9 @@ export default {
     }
 
     if (url.pathname.startsWith('/p/') && url.pathname !== '/p/') {
-      const pagina = await env.ASSETS.fetch(new Request(new URL('/p/', url), req));
+      // /p/<código>/confirmacao: confirmação em A4; qualquer outro /p/<código>: a proposta.
+      const conf = /^\/p\/[^/]+\/confirmacao\/?$/.test(url.pathname);
+      const pagina = await env.ASSETS.fetch(new Request(new URL(conf ? '/p/confirmacao/' : '/p/', url), req));
       const out = new Response(pagina.body, pagina);
       out.headers.set('x-robots-tag', 'noindex, nofollow');
       out.headers.set('referrer-policy', 'no-referrer');

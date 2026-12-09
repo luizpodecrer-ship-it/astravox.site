@@ -88,6 +88,7 @@ import Logo from '../../components/Logo.astro';
             <a id="open-client" target="_blank" rel="noopener">Abrir link do cliente ↗</a>
           </div>
         </details>
+        <button class="btn btn--accent btn--sm" id="conf-top" type="button" hidden title="Confirmação da proposta em A4">✓ Confirmação</button>
         <button class="btn btn--ghost btn--sm ad-del" id="delete-top" type="button" title="Excluir esta proposta">Excluir</button>
       </div>
       <div class="ad-tabs" role="tablist">
@@ -156,13 +157,8 @@ import Logo from '../../components/Logo.astro';
 
         <section class="ad-step ad-conf" id="conf" hidden>
           <h2><span class="ad-n">✓</span> Confirmação da proposta</h2>
-          <p class="ad-hint">Um resumo de uma página (A4) para enviar ao cliente depois do aceite: agradecimento, o que foi escolhido e a forma de pagamento. Só você vê estes campos; o cliente recebe o PDF.</p>
-          <div class="field"><label>O que o cliente escolheu</label><div class="ad-conf-itens" id="conf-itens"></div></div>
-          <div class="field"><label for="conf-pag">Forma de pagamento</label><textarea id="conf-pag" data-conf="pagamento" rows="2"></textarea></div>
-          <div class="field"><label for="conf-inicio">Início previsto <span class="ad-opt">opcional</span></label><input id="conf-inicio" type="date" data-conf="inicio" /></div>
-          <div class="field"><label for="conf-msg">Mensagem de agradecimento</label><textarea id="conf-msg" data-conf="mensagem" rows="3"></textarea></div>
-          <div class="field"><label for="conf-obs">Observações <span class="ad-opt">opcional</span></label><textarea id="conf-obs" data-conf="observacoes" rows="2" placeholder="Ex.: Conteúdos e fotos enviados pelo cliente até o início."></textarea></div>
-          <div class="ad-conf-actions"><button class="btn btn--accent btn--sm" type="button" id="conf-gerar">Gerar confirmação em PDF (A4)</button><span class="ad-ia-msg">Salva e abre o documento pronto para salvar em PDF.</span></div>
+          <p class="ad-hint">Resumo de uma página (A4) para o cliente depois do aceite: o que foi fechado, o valor e como vai ser pago. Gera PDF e envia pelo WhatsApp.</p>
+          <div class="ad-conf-actions"><button class="btn btn--accent btn--sm" type="button" id="conf-gerar">Criar confirmação</button><span class="ad-ia-msg" id="conf-status"></span></div>
         </section>
 
         <p class="ad-group">Uso interno <span>o cliente não vê estes campos</span></p>
@@ -311,11 +307,6 @@ import Logo from '../../components/Logo.astro';
   .ad-editor[data-preview='off'] .ad-side { display: none; }
   .ad-conf { padding: 18px; border-radius: 14px; border: 1.5px solid var(--lime); background: linear-gradient(180deg, rgba(209,255,43,.12), #fff 120px); }
   .ad-conf .ad-n { background: var(--lime); color: var(--ink); }
-  .ad-conf-itens { display: grid; gap: 6px; }
-  .ad-conf-itens label { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; cursor: pointer; }
-  .ad-conf-itens input { width: 18px; height: 18px; min-height: 0; padding: 0; flex: none; accent-color: var(--ink); }
-  .ad-conf-itens b { font-weight: 500; text-align: left; }
-  .ad-conf-itens label span { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
   .ad-conf-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
   .ad-editor[data-preview='off'] .ad-form { border-right: 0; border-left: 0; }
   .ad-form { padding: 28px clamp(20px, 3vw, 44px); display: grid; gap: 18px; border-right: 1px solid var(--line); background: #fff; min-height: calc(100svh - 120px); }

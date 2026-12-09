@@ -144,17 +144,28 @@ try {
   check('aceite repetido mantém o primeiro', r.data.aceite.nome === 'Maria Souza');
   r = await call('PUT', `/api/admin/propostas/${id}`, { body: { ...p, status: 'enviada' } });
   check('editor não apaga o aceite', r.data.aceite?.nome === 'Maria Souza' && r.data.status === 'aceita');
-  r = await call('PUT', `/api/admin/propostas/${id}`, { body: { ...p, confirmacao: { itens: [0, '1', 99], pagamento: 'Pix', inicio: '2026-12-15', mensagem: 'Obrigado', observacoes: '', extra: 1 } } });
-  check('salva a confirmação', r.status === 200 && JSON.stringify(r.data.confirmacao) === JSON.stringify({ itens: [0, 1], pagamento: 'Pix', inicio: '2026-12-15', mensagem: 'Obrigado', observacoes: '' }));
-  r = await call('PUT', `/api/admin/propostas/${id}`, { body: { ...p } });
-  check('editor antigo não apaga a confirmação', r.data.confirmacao?.pagamento === 'Pix');
+  r = await call('GET', `/api/p/${id}/confirmacao`, { cookie: false });
+  check('confirmação não emitida não abre para o cliente', r.status === 404);
+  r = await call('PUT', `/api/admin/propostas/${id}/confirmacao`, { cookie: false, body: { parcelas: 3 } });
+  check('salvar confirmação exige login', r.status === 401);
+  r = await call('PUT', `/api/admin/propostas/${id}/confirmacao`, { body: { itens: [0, '1', 99, 0], meios: ['pix', 'ted', 'cripto'], parcelas: '3', entrada: 150, desconto: '5', detalhe: 'Restante na entrega', inicio: '2026-12-15', mensagem: 'Obrigado', observacoes: '', emitidaEm: '2000-01-01', extra: 1 } });
+  const c1 = r.data.confirmacao;
+  check('salva a confirmação limpa', r.status === 200 && JSON.stringify(c1.itens) === '[0,1]' && JSON.stringify(c1.meios) === '["pix","ted"]' && c1.parcelas === 3 && c1.entrada === 100 && c1.desconto === 5 && !('extra' in c1) && c1.emitidaEm > '2026' && r.data.aceite?.nome === 'Maria Souza');
+  r = await call('PUT', `/api/admin/propostas/${id}/confirmacao`, { body: { ...c1, parcelas: 4 } });
+  check('emissão mantém a data da primeira vez', r.data.confirmacao.parcelas === 4 && r.data.confirmacao.emitidaEm === c1.emitidaEm);
+  r = await call('PUT', `/api/admin/propostas/${id}`, { body: { ...p, confirmacao: null, titulo: 'Site novo 2' } });
+  check('editor da proposta não apaga a confirmação', r.data.confirmacao?.parcelas === 4 && r.data.titulo === 'Site novo 2');
   r = await call('GET', `/api/p/${id}`, { cookie: false });
-  check('confirmação não vai para o link do cliente', r.status === 200 && !('confirmacao' in r.data));
+  check('link da proposta não expõe a confirmação, só avisa que existe', r.status === 200 && !('confirmacao' in r.data) && r.data.confirmada === true && !('notasInternas' in r.data));
+  r = await call('GET', `/api/p/${id}/confirmacao`, { cookie: false });
+  check('cliente abre a confirmação', r.status === 200 && r.data.confirmacao.parcelas === 4 && !('notasInternas' in r.data) && !('whatsapp' in r.data.cliente));
+  r = await fetch(`${BASE}/p/${id}/confirmacao`);
+  check('página da confirmação do cliente', r.status === 200 && (await r.text()).includes('Confirmação de proposta'));
 
   r = await call('POST', '/api/admin/propostas', { body: { duplicarDe: antiga.id } });
   check('duplicar proposta antiga mantém o formato', r.status === 201 && r.data.versao === undefined && r.data.titulo.endsWith('(cópia)') && r.data.aceite === null);
   r = await call('POST', '/api/admin/propostas', { body: { duplicarDe: id } });
-  check('duplicar proposta nova mantém entregas', r.data.versao === 2 && r.data.entregas.length === 1);
+  check('duplicar proposta nova mantém entregas', r.data.versao === 2 && r.data.entregas.length === 1 && r.data.confirmacao === null);
 
   r = await call('DELETE', `/api/admin/propostas/${id}`);
   r = await call('GET', `/api/p/${id}`, { cookie: false });

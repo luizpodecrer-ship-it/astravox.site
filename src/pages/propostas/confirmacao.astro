@@ -1,107 +1,316 @@
 ---
-// Confirmação de proposta em A4 (só para quem está logado no painel): /propostas/confirmacao/?id=<código>
+// Editor da confirmação de proposta (só logado): /propostas/confirmacao/?id=<código>
+// À esquerda o que foi combinado; à direita a folha A4 ao vivo. Salvar → PDF → WhatsApp.
 import App from '../../layouts/App.astro';
+import '../../styles/confirmacao.css';
 ---
 <App title="Confirmação de proposta · Astravox">
-  <div class="cf-bar no-print">
-    <a class="cf-btn cf-btn--ghost" href="/propostas/" id="cf-voltar">← Voltar ao painel</a>
-    <span class="cf-bar__tip">No diálogo de impressão, escolha “Salvar como PDF”, papel A4 e margens “Nenhuma”.</span>
-    <button class="cf-btn" type="button" id="cf-pdf" disabled>Salvar em PDF</button>
+  <header class="ce-bar no-print">
+    <a class="ce-btn ce-btn--ghost" href="/propostas/" id="ce-voltar">← Proposta</a>
+    <span class="ce-state" id="ce-state" aria-live="polite"></span>
+    <div class="ce-actions">
+      <button class="ce-btn ce-btn--ghost" type="button" id="ce-ver" aria-pressed="false">Visualizar</button>
+      <button class="ce-btn ce-btn--ghost" type="button" id="ce-salvar" disabled>Salvar</button>
+      <button class="ce-btn ce-btn--ghost" type="button" id="ce-pdf" disabled>Salvar PDF</button>
+      <button class="ce-btn" type="button" id="ce-wa" disabled>Enviar no WhatsApp</button>
+    </div>
+  </header>
+
+  <div class="ce" id="ce">
+    <form class="ce-form no-print" id="ce-form" autocomplete="off" hidden>
+      <section>
+        <h2>O que o cliente fechou</h2>
+        <div class="ce-itens" id="ce-itens"></div>
+      </section>
+
+      <section>
+        <h2>Como vai ser pago</h2>
+        <div class="ce-field"><span class="ce-label">Parcelas</span>
+          <div class="ce-chips" id="ce-parcelas"></div>
+        </div>
+        <div class="ce-field"><span class="ce-label">Entrada</span>
+          <div class="ce-chips" id="ce-entrada"></div>
+        </div>
+        <div class="ce-field"><span class="ce-label">Meio de pagamento <small>pode marcar mais de um</small></span>
+          <div class="ce-chips" id="ce-meios"></div>
+        </div>
+        <div class="ce-field"><span class="ce-label">Desconto</span>
+          <div class="ce-chips" id="ce-desconto"></div>
+        </div>
+        <div class="ce-resumo" id="ce-resumo"></div>
+        <label class="ce-field"><span class="ce-label">Detalhe do pagamento <small>opcional</small></span>
+          <textarea id="ce-detalhe" data-k="detalhe" rows="2" placeholder="Ex.: 1ª parcela na assinatura e as demais a cada 30 dias."></textarea>
+        </label>
+      </section>
+
+      <section>
+        <h2>Início e mensagem</h2>
+        <label class="ce-field"><span class="ce-label">Início previsto <small>opcional</small></span><input type="date" id="ce-inicio" data-k="inicio" /></label>
+        <label class="ce-field"><span class="ce-label">Agradecimento</span><textarea id="ce-msg" data-k="mensagem" rows="4"></textarea></label>
+        <label class="ce-field"><span class="ce-label">Observações <small>opcional</small></span><textarea id="ce-obs" data-k="observacoes" rows="2" placeholder="Ex.: Textos e fotos enviados pelo cliente até o início."></textarea></label>
+      </section>
+    </form>
+
+    <div class="ce-stage" id="ce-stage"><p class="ce-msg">Carregando…</p></div>
   </div>
-  <main class="cf-wrap" id="cf"><p class="cf-msg">Carregando…</p></main>
+  <div class="ce-toast no-print" id="ce-toast" role="status"></div>
 </App>
 
 <style is:global>
   body.app { background: #e9e9ee; }
-  .cf-bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 20px; background: #0b0b10; color: #fff; }
-  .cf-bar__tip { font-size: 13px; color: rgba(255,255,255,.6); flex: 1 1 280px; text-align: center; }
-  .cf-btn { font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 999px; min-height: 42px; padding: 0 20px; background: #D1FF2B; color: #0b0b10; cursor: pointer; display: inline-flex; align-items: center; }
-  .cf-btn:disabled { opacity: .5; cursor: wait; }
-  .cf-btn--ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.25); font-weight: 500; }
-  .cf-wrap { padding: 32px 16px 60px; overflow-x: auto; }
-  .cf-msg { text-align: center; padding: 25vh 20px; color: #6b6b78; }
-  .cf-msg a { text-decoration: underline; }
+  .ce-bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 18px; background: #0b0b10; color: #fff; }
+  .ce-state { font-family: var(--mono); font-size: 11px; color: rgba(255,255,255,.6); flex: 1 1 160px; }
+  .ce-state.is-err { color: #ffb4a0; }
+  .ce-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ce-btn { font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 999px; min-height: 40px; padding: 0 18px; background: #D1FF2B; color: #0b0b10; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .ce-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .ce-btn--ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.25); font-weight: 500; }
+  .ce-btn--ghost[aria-pressed='true'] { background: #fff; color: #0b0b10; }
+  .ce-btn--ghost.is-dirty { border-color: #D1FF2B; color: #D1FF2B; }
 
-  /* ---------- Folha A4 ---------- */
-  .cf-page {
-    --ink: #0b0b10; --muted: #6b6b78; --line: #e4e4ea; --lime: #D1FF2B;
-    width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: var(--ink);
-    display: grid; grid-template-columns: 17mm 1fr; overflow: hidden;
-    box-shadow: 0 20px 60px rgba(11,11,16,.18);
-    font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif; font-size: 10pt; line-height: 1.5;
-    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  .ce { display: grid; grid-template-columns: 400px 1fr; align-items: start; min-height: calc(100vh - 60px); }
+  .ce.is-ver { grid-template-columns: 1fr; }
+  .ce.is-ver .ce-form { display: none; }
+  .ce-form { background: #fff; border-right: 1px solid #e4e4ea; padding: 22px 22px 60px; display: grid; gap: 26px; position: sticky; top: 60px; max-height: calc(100vh - 60px); overflow-y: auto; }
+  .ce-form h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 12px; }
+  .ce-form section { display: grid; gap: 14px; }
+  .ce-field { display: grid; gap: 7px; }
+  .ce-label { font-size: 13px; color: #44444f; font-weight: 500; }
+  .ce-label small { color: #8a8a96; font-weight: 400; margin-left: 4px; }
+  .ce-form input[type='date'], .ce-form textarea { font: inherit; font-size: 14px; width: 100%; padding: 10px 12px; border: 1px solid #dcdce4; border-radius: 10px; background: #fff; color: #0b0b10; resize: vertical; }
+  .ce-form textarea { min-height: 44px; }
+  .ce-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ce-chips button, .ce-chips label { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 999px; border: 1px solid #dcdce4; background: #fff; color: #0b0b10; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+  .ce-chips button[aria-pressed='true'] { background: #0b0b10; border-color: #0b0b10; color: #D1FF2B; }
+  .ce-chips input[type='number'] { width: 46px; border: 0; font: inherit; font-size: 13px; padding: 0; background: transparent; color: inherit; text-align: right; outline: none; }
+  .ce-chips label:focus-within { border-color: #0b0b10; }
+  .ce-chips label.is-on { background: #0b0b10; border-color: #0b0b10; color: #D1FF2B; }
+  .ce-itens { display: grid; gap: 6px; }
+  .ce-itens label { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #e4e4ea; border-radius: 10px; font-size: 14px; cursor: pointer; }
+  .ce-itens input { width: 18px; height: 18px; flex: none; accent-color: #0b0b10; }
+  .ce-itens span { margin-left: auto; color: #6b6b78; font-size: 13px; white-space: nowrap; }
+  .ce-resumo { background: #f4ffd0; border: 1px solid #D1FF2B; border-radius: 12px; padding: 12px 14px; font-size: 14px; display: grid; gap: 2px; }
+  .ce-resumo strong { font-size: 16px; }
+  .ce-resumo span { color: #55555f; font-size: 13px; }
+
+  .ce-stage { padding: 28px 16px 60px; overflow: hidden; }
+  .ce-stage .cf-page { transform-origin: top left; }
+  .ce-msg { text-align: center; padding: 25vh 20px; color: #6b6b78; }
+  .ce-msg a { text-decoration: underline; }
+  .ce-toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 30px); opacity: 0; background: #0b0b10; color: #fff; padding: 12px 18px; border-radius: 999px; font-size: 14px; transition: all .35s; pointer-events: none; z-index: 20; }
+  .ce-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 900px) {
+    .ce { grid-template-columns: 1fr; }
+    .ce-form { position: static; max-height: none; border-right: 0; border-bottom: 1px solid #e4e4ea; }
   }
-  .cf-side { background: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14mm 0 12mm; }
-  .cf-side svg { width: 9mm; height: auto; }
-  .cf-side__url { writing-mode: vertical-rl; transform: rotate(180deg); font-family: 'Geist Mono Variable', monospace; font-size: 7.5pt; letter-spacing: .25em; text-transform: uppercase; color: rgba(255,255,255,.55); }
-  .cf-main { padding: 14mm 16mm 12mm 14mm; display: flex; flex-direction: column; gap: 6.5mm; min-width: 0; }
-  .cf-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
-  .cf-brand svg { height: 9mm; width: auto; display: block; }
-  .cf-meta { display: flex; gap: 8mm; text-align: right; }
-  .cf-meta dt, .cf-label { font-family: 'Geist Mono Variable', monospace; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-  .cf-meta dd { font-weight: 600; font-size: 10pt; margin: 1mm 0 0; }
-  .cf-title { border-top: 1px solid var(--line); padding-top: 6mm; }
-  .cf-kicker { display: inline-block; font-family: 'Geist Mono Variable', monospace; font-size: 7.5pt; letter-spacing: .16em; text-transform: uppercase; background: var(--lime); padding: 1.2mm 2.6mm; border-radius: 99px; font-weight: 600; }
-  .cf-title h1 { font-family: 'Outfit Variable', sans-serif; font-weight: 600; font-size: 24pt; line-height: 1.08; letter-spacing: -.02em; margin-top: 3.5mm; }
-  .cf-ola h2 { font-family: 'Outfit Variable', sans-serif; font-weight: 600; font-size: 14pt; margin-bottom: 1.5mm; }
-  .cf-ola p, .cf-txt p { margin: 0 0 1.6mm; }
-  .cf-ola p { color: #33333d; }
-  .cf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
-  .cf-box { border: 1px solid var(--line); border-radius: 3mm; padding: 3.6mm 4.2mm; display: flex; flex-direction: column; gap: .8mm; }
-  .cf-box strong { font-size: 11pt; font-weight: 600; }
-  .cf-box > span:not(.cf-label) { color: var(--muted); font-size: 9pt; }
-  .cf-table { width: 100%; border-collapse: collapse; }
-  .cf-table th { font-family: 'Geist Mono Variable', monospace; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; text-align: left; padding: 0 0 2mm; border-bottom: 1.5px solid var(--ink); }
-  .cf-table td { padding: 2.8mm 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .cf-table th:not(:first-child), .cf-table td:not(:first-child) { text-align: right; white-space: nowrap; padding-left: 5mm; }
-  .cf-table td strong { font-weight: 600; display: block; }
-  .cf-inclui { display: block; color: var(--muted); font-size: 8.5pt; margin-top: .6mm; }
-  .cf-table tfoot td { border-bottom: 0; padding-top: 3.5mm; font-weight: 600; }
-  .cf-total { background: var(--lime); padding: 1mm 2.6mm; border-radius: 99px; font-size: 11.5pt; }
-  .cf-obs { display: flex; flex-direction: column; gap: 1mm; color: #33333d; }
-  .cf-foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 4.5mm; display: flex; flex-direction: column; gap: 2.5mm; }
-  .cf-sign { display: flex; flex-direction: column; }
-  .cf-sign strong { font-family: 'Outfit Variable', sans-serif; font-size: 12pt; font-weight: 600; }
-  .cf-sign span { color: var(--muted); font-size: 9pt; }
-  .cf-legal { font-size: 7.5pt; color: var(--muted); }
-
-  @page { size: A4; margin: 0; }
   @media print {
-    html, body.app { background: #fff; }
-    .cf-wrap { padding: 0; overflow: visible; }
-    .cf-page { box-shadow: none; margin: 0; }
+    .ce { display: block; min-height: 0; }
+    .ce-stage { padding: 0; overflow: visible; height: auto !important; }
   }
 </style>
 
 <script>
-  import { renderConfirmacao, codigo } from '../../scripts/proposta/confirmacao';
+  import { renderConfirmacao, confirmacaoDe, calculo, codigo, MEIOS, type Confirmacao, type PropostaConf } from '../../scripts/proposta/confirmacao';
+  import { brl, h, primeirosNomes, entregasValidas, diasTxt } from '../../scripts/proposta/render';
 
-  const root = document.getElementById('cf')!;
-  const pdf = document.getElementById('cf-pdf') as HTMLButtonElement;
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const id = new URLSearchParams(location.search).get('id') ?? '';
-  const voltar = document.getElementById('cf-voltar') as HTMLAnchorElement;
-  if (/^[A-Za-z0-9_-]{16}$/.test(id)) voltar.href = `/propostas/?id=${id}`;
+  const valido = /^[A-Za-z0-9_-]{16}$/.test(id);
+  const stage = $('ce-stage'), form = $<HTMLFormElement>('ce-form'), estado = $('ce-state');
+  const bSalvar = $<HTMLButtonElement>('ce-salvar'), bPdf = $<HTMLButtonElement>('ce-pdf'), bWa = $<HTMLButtonElement>('ce-wa'), bVer = $<HTMLButtonElement>('ce-ver');
+  if (valido) ($('ce-voltar') as HTMLAnchorElement).href = `/propostas/?id=${id}`;
 
-  function aviso(texto: string, link = false) {
-    const p = document.createElement('p');
-    p.className = 'cf-msg';
-    p.append(texto);
-    if (link) { const a = document.createElement('a'); a.href = '/propostas/'; a.textContent = 'Entrar no painel'; p.append(' ', a); }
-    root.replaceChildren(p);
+  let p: PropostaConf;
+  let c: Confirmacao;
+  let dirty = false;
+  let salvando: Promise<boolean> | null = null;
+
+  function toast(t: string) {
+    const el = $('ce-toast');
+    el.textContent = t; el.classList.add('is-on');
+    setTimeout(() => el.classList.remove('is-on'), 2600);
+  }
+  function aviso(t: string, link = false) {
+    const m = h('p', { class: 'ce-msg' }, t);
+    if (link) m.append(' ', h('a', { href: '/propostas/' }, 'Entrar no painel'));
+    stage.replaceChildren(m);
+  }
+  function setEstado() {
+    bSalvar.disabled = !dirty;
+    bSalvar.classList.toggle('is-dirty', dirty);
+    bSalvar.textContent = dirty ? 'Salvar' : 'Salvo ✓';
+    estado.classList.remove('is-err');
+    estado.textContent = dirty
+      ? (c.emitidaEm ? 'Alterações não salvas' : 'Confira os dados e clique em Salvar para emitir a confirmação.')
+      : `Confirmação ${codigo(p.id)} salva · o link do cliente está ativo`;
   }
 
+  /* ---------- A4 ao vivo, ajustada à largura ---------- */
+  function desenhar() {
+    stage.replaceChildren(renderConfirmacao(p, c));
+    ajustar();
+    const k = calculo(p, c);
+    $('ce-resumo').replaceChildren(
+      h('strong', {}, k.principal),
+      h('span', {}, [k.total ? `Total ${brl(k.total)}` : '', k.meios ? `via ${k.meios}` : ''].filter(Boolean).join(' · ')),
+    );
+  }
+  function ajustar() {
+    const folha = stage.querySelector<HTMLElement>('.cf-page');
+    if (!folha) return;
+    folha.style.transform = ''; folha.style.marginLeft = ''; stage.style.height = '';
+    const k = Math.min(1, (stage.clientWidth - 32) / folha.offsetWidth);
+    if (k < 1) {
+      folha.style.transform = `scale(${k})`;
+      folha.style.marginLeft = '0';
+      stage.style.height = `${folha.offsetHeight * k + 90}px`;
+    }
+  }
+  addEventListener('resize', ajustar);
+
+  function mudou() { dirty = true; desenhar(); setEstado(); }
+
+  /* ---------- Opções de um clique (com campo "outro") ---------- */
+  function chips(alvo: string, opcoes: [string, number][], get: () => number, set: (n: number) => void, sufixo: string, max: number) {
+    const box = $(alvo);
+    const draw = () => {
+      const v = get();
+      const fixo = opcoes.some(([, n]) => n === v);
+      const outro = h('input', { type: 'number', min: '0', max: String(max), step: '1', 'aria-label': 'Outro valor', placeholder: 'outro' }) as HTMLInputElement;
+      if (!fixo) outro.value = String(v);
+      const caixa = h('label', { class: fixo ? '' : 'is-on' }, outro, sufixo);
+      outro.addEventListener('input', () => {
+        const n = Number(outro.value);
+        if (outro.value === '' || !Number.isFinite(n) || n < 0 || n > max) return;
+        set(n); mudou();
+        box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(opcoes.find(([t]) => t === b.textContent)?.[1] === get())));
+        caixa.classList.toggle('is-on', !opcoes.some(([, x]) => x === get()));
+      });
+      box.replaceChildren(
+        ...opcoes.map(([t, n]) => {
+          const b = h('button', { type: 'button', 'aria-pressed': String(n === v) }, t);
+          b.addEventListener('click', () => { set(n); mudou(); draw(); });
+          return b;
+        }),
+        caixa,
+      );
+    };
+    draw();
+  }
+  function meios() {
+    $('ce-meios').replaceChildren(...MEIOS.map((m) => {
+      const b = h('button', { type: 'button', 'aria-pressed': String(c.meios.includes(m.id)) }, m.nome);
+      b.addEventListener('click', () => {
+        c.meios = c.meios.includes(m.id) ? c.meios.filter((x) => x !== m.id) : MEIOS.map((x) => x.id).filter((x) => x === m.id || c.meios.includes(x));
+        mudou(); meios();
+      });
+      return b;
+    }));
+  }
+  function itens() {
+    const todas = entregasValidas(p);
+    $('ce-itens').replaceChildren(...todas.map((e, i) => {
+      const cb = h('input', { type: 'checkbox' }) as HTMLInputElement;
+      cb.checked = !c.itens.length || c.itens.includes(i);
+      cb.addEventListener('change', () => {
+        const marcados = [...$('ce-itens').querySelectorAll<HTMLInputElement>('input')].map((x, j) => (x.checked ? j : -1)).filter((j) => j >= 0);
+        if (!marcados.length) { cb.checked = true; toast('Deixe pelo menos um item marcado'); return; }
+        c.itens = marcados.length === todas.length ? [] : marcados;
+        mudou();
+      });
+      return h('label', {}, cb, e.nome || 'Entrega', h('span', {}, [e.dias ? diasTxt(e.dias) : '', e.valor ? brl(e.valor) : ''].filter(Boolean).join(' · ')));
+    }));
+  }
+  function preencher() {
+    itens();
+    chips('ce-parcelas', [['À vista', 1], ['2x', 2], ['3x', 3], ['4x', 4], ['5x', 5], ['6x', 6], ['10x', 10], ['12x', 12]], () => c.parcelas, (n) => { c.parcelas = Math.max(1, Math.round(n)); }, 'x', 24);
+    chips('ce-entrada', [['Sem entrada', 0], ['30%', 30], ['40%', 40], ['50%', 50]], () => c.entrada, (n) => { c.entrada = n; }, '%', 100);
+    chips('ce-desconto', [['Sem desconto', 0], ['5%', 5], ['10%', 10]], () => c.desconto, (n) => { c.desconto = n; }, '%', 100);
+    meios();
+    form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-k]').forEach((el) => {
+      el.value = String((c as any)[el.dataset.k!] ?? '');
+      el.oninput = () => { (c as any)[el.dataset.k!] = el.value; mudou(); };
+    });
+  }
+
+  /* ---------- Salvar, PDF e WhatsApp ---------- */
+  async function salvar(): Promise<boolean> {
+    if (salvando) return salvando;
+    estado.textContent = 'Salvando…';
+    const snapshot = JSON.stringify(c);
+    salvando = (async () => {
+      try {
+        const r = await fetch(`/api/admin/propostas/${id}/confirmacao`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: snapshot });
+        if (r.status === 401) { estado.textContent = 'Sessão expirada: entre no painel em outra aba e salve de novo.'; estado.classList.add('is-err'); return false; }
+        if (!r.ok) throw new Error(String(r.status));
+        const salvo = await r.json();
+        p.confirmacao = salvo.confirmacao;
+        c.emitidaEm = salvo.confirmacao.emitidaEm;
+        if (JSON.stringify({ ...c, emitidaEm: '' }) === JSON.stringify({ ...JSON.parse(snapshot), emitidaEm: '' })) dirty = false;
+        setEstado();
+        desenhar();
+        return true;
+      } catch {
+        estado.textContent = 'Erro ao salvar. Tente de novo.'; estado.classList.add('is-err');
+        return false;
+      } finally { salvando = null; }
+    })();
+    return salvando;
+  }
+  bSalvar.addEventListener('click', async () => { if (await salvar()) toast('Confirmação salva'); });
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (dirty) salvar(); } });
+  addEventListener('beforeunload', (e) => { if (dirty && c?.emitidaEm) e.preventDefault(); });
+
+  bVer.addEventListener('click', () => {
+    const on = $('ce').classList.toggle('is-ver');
+    bVer.setAttribute('aria-pressed', String(on));
+    bVer.textContent = on ? 'Editar' : 'Visualizar';
+    ajustar();
+    scrollTo({ top: 0 });
+  });
+
+  bPdf.addEventListener('click', async () => {
+    if (dirty && !(await salvar())) return;
+    // Nome do arquivo sugerido pelo navegador.
+    document.title = `Confirmação ${codigo(p.id)} - ${p.cliente.empresa || p.cliente.nome || 'Cliente'} - Astravox`;
+    await document.fonts.ready;
+    window.print();
+  });
+
+  const waNumero = (d: string) => { const n = (d ?? '').replace(/\D/g, ''); return n.length === 10 || n.length === 11 ? `55${n}` : n; };
+  bWa.addEventListener('click', async () => {
+    // Abre a aba já no clique (o navegador bloqueia pop-up aberto depois de esperar o salvamento).
+    const win = window.open('about:blank', '_blank');
+    if (dirty && !(await salvar())) { win?.close(); return; }
+    const link = `${location.origin}/p/${p.id}/confirmacao`;
+    const nomes = primeirosNomes(p.aceite?.nome || p.cliente.nome);
+    const msg = `Olá${nomes ? `, ${nomes}` : ''}! Segue a confirmação da sua proposta com a Astravox (${codigo(p.id)}), com o que vamos entregar, o valor e a forma de pagamento:\n${link}\n\nPor lá você também pode baixar em PDF. Qualquer dúvida, é só chamar por aqui.`;
+    const num = waNumero(p.cliente.whatsapp ?? '');
+    const url = `https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
+    if (win) win.location.href = url; else location.href = url;
+    if (!num) toast('O cliente não tem WhatsApp cadastrado: escolha o contato no WhatsApp');
+  });
+
+  /* ---------- Início ---------- */
   (async () => {
-    if (!/^[A-Za-z0-9_-]{16}$/.test(id)) return aviso('Proposta não informada.');
-    const r = await fetch(`/api/admin/propostas/${id}`, { credentials: 'same-origin' }).catch(() => null);
+    if (!valido) return aviso('Proposta não informada.');
+    const r = await fetch(`/api/admin/propostas/${id}`, { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
     if (!r) return aviso('Sem conexão. Tente de novo.');
     if (r.status === 401) return aviso('Sua sessão expirou.', true);
     if (!r.ok) return aviso('Proposta não encontrada.');
-    const p = await r.json();
-    root.replaceChildren(renderConfirmacao(p));
-    // Nome do arquivo PDF sugerido pelo navegador.
-    document.title = `Confirmação ${codigo(p.id)} - ${p.cliente.empresa || p.cliente.nome || 'Cliente'} - Astravox`;
+    p = await r.json();
+    if (!p.aceite) return aviso('A confirmação fica disponível depois que o cliente aceita a proposta.');
+    if (p.versao !== 2) return aviso('Esta proposta está no formato antigo. Abra a proposta no painel e converta para o formato novo para criar a confirmação.');
+    c = confirmacaoDe(p);
+    form.hidden = false;
+    // Primeira vez: ainda não emitida, precisa salvar.
+    dirty = !c.emitidaEm;
+    preencher();
+    desenhar();
+    setEstado();
+    bPdf.disabled = bWa.disabled = false;
     await document.fonts.ready;
-    pdf.disabled = false;
+    ajustar();
   })();
-  pdf.addEventListener('click', () => window.print());
 </script>
