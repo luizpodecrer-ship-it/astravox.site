@@ -2,7 +2,7 @@
 /* ---------- Folha A4 ---------- */
 .cf-page {
   --ink: #0b0b10; --muted: #6b6b78; --line: #e4e4ea; --lime: #D1FF2B;
-  width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: var(--ink);
+  width: 210mm; height: 297mm; grid-template-rows: 297mm; margin: 0 auto; background: #fff; color: var(--ink);
   display: grid; grid-template-columns: 17mm 1fr; overflow: hidden;
   box-shadow: 0 20px 60px rgba(11,11,16,.18);
   font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif; font-size: 10pt; line-height: 1.5;
@@ -11,7 +11,7 @@
 .cf-side { background: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14mm 0 12mm; }
 .cf-side svg { width: 9mm; height: auto; }
 .cf-side__url { writing-mode: vertical-rl; transform: rotate(180deg); font-family: 'Geist Mono Variable', monospace; font-size: 7.5pt; letter-spacing: .25em; text-transform: uppercase; color: rgba(255,255,255,.55); }
-.cf-main { padding: 14mm 16mm 12mm 14mm; display: flex; flex-direction: column; gap: 6.5mm; min-width: 0; }
+.cf-main { box-sizing: border-box; height: 100%; transform-origin: top left; padding: 14mm 16mm 12mm 14mm; display: flex; flex-direction: column; gap: 6.5mm; min-width: 0; }
 .cf-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
 .cf-brand svg { height: 9mm; width: auto; display: block; }
 .cf-meta { display: flex; gap: 8mm; text-align: right; }
@@ -50,5 +50,7 @@
 .cf-page { page: confirmacao; }
 @media print {
   html, body.app { background: #fff !important; }
-  .cf-page { box-shadow: none !important; margin: 0 !important; transform: none !important; }
+  .cf-page { box-shadow: none !important; margin: 0 !important; transform: none !important; break-after: avoid; break-inside: avoid; }
+  /* Uma folha só: nada passa de 297 mm (o Safari criava uma 2ª página com sobras). */
+  html, body.app { height: 297mm !important; min-height: 0 !important; overflow: hidden !important; margin: 0 !important; padding: 0 !important; }
 }

@@ -191,3 +191,21 @@ export function renderConfirmacao(p: PropostaConf, c = confirmacaoDe(p)) {
 
   return h('article', { class: 'cf-page' }, lado, h('div', { class: 'cf-main' }, topo, titulo, ola, partes, tabela, condicoes, obs, rodape));
 }
+
+/**
+ * Garante uma folha só: se o conteúdo passar da altura do A4, reduz o miolo
+ * proporcionalmente. Chame depois de a folha estar na página (e após carregar as fontes).
+ */
+export function caberNaFolha(folha: HTMLElement) {
+  const main = folha.querySelector<HTMLElement>('.cf-main');
+  if (!main) return;
+  main.style.transform = ''; main.style.width = ''; main.style.height = '';
+  main.style.height = 'auto';
+  const natural = main.scrollHeight, disponivel = folha.clientHeight;
+  main.style.height = '';
+  if (!disponivel || natural <= disponivel) return;
+  const k = Math.max(0.6, (disponivel * 0.985) / natural);
+  main.style.width = `${100 / k}%`;
+  main.style.height = `${100 / k}%`;
+  main.style.transform = `scale(${k})`;
+}
