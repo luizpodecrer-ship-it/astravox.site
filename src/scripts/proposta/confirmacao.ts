@@ -2,7 +2,7 @@
 // Usado pelo editor da confirmação (/propostas/confirmacao/) e pela página do cliente (/p/<código>/confirmacao).
 // Todo texto entra via textContent (função h), nunca innerHTML.
 import { SYMBOL_PATH, WORD_PATH, LIME } from '../../data/logo';
-import { brl, dataBR, diasTxt, entregasValidas, h, juntar, primeirosNomes, type Entrega, type Proposta } from './render';
+import { brl, dataBR, entregasValidas, h, juntar, primeirosNomes, type Entrega, type Proposta } from './render';
 
 export type Confirmacao = {
   itens: number[];
@@ -29,12 +29,11 @@ export const MEIOS: { id: string; nome: string }[] = [
 /** Código curto e legível da proposta, para citar no documento e no WhatsApp. */
 export const codigo = (id: string) => `AX-${id.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}`;
 
-export function mensagemPadrao(p: Proposta) {
-  const empresa = p.cliente.empresa.trim();
-  return `Obrigado por aceitar a proposta da Astravox${empresa ? ` para a ${empresa}` : ''}. `
-    + 'Este documento confirma o que combinamos: o que vamos entregar, o valor e a forma de pagamento. '
-    + 'A partir de agora, seguimos juntos e você acompanha cada etapa com a gente.';
+export function mensagemPadrao(_p?: Proposta) {
+  return 'Obrigado por aceitar a nossa proposta. Abaixo está o resumo do que foi combinado e da forma de pagamento.';
 }
+/** Mensagens geradas pela versão anterior contam como padrão (passam a usar o texto curto). */
+const ehPadraoAntigo = (t: string) => /^Obrigado por aceitar a proposta da Astravox/.test(t) && /Este documento confirma o que combinamos/.test(t);
 
 /** Confirmação com os padrões preenchidos (nada é salvo até você clicar em Salvar). */
 export function confirmacaoDe(p: PropostaConf): Confirmacao {
@@ -48,7 +47,7 @@ export function confirmacaoDe(p: PropostaConf): Confirmacao {
     // Sem confirmação salva, começa com a condição escrita na proposta.
     detalhe: c.detalhe ?? c.pagamento ?? (p.confirmacao ? '' : p.pagamento),
     inicio: c.inicio ?? '',
-    mensagem: c.mensagem?.trim() ? c.mensagem : mensagemPadrao(p),
+    mensagem: c.mensagem?.trim() && !ehPadraoAntigo(c.mensagem) ? c.mensagem : mensagemPadrao(p),
     observacoes: c.observacoes ?? '',
     emitidaEm: c.emitidaEm ?? '',
   };
@@ -115,97 +114,54 @@ function texto(t: string) {
   });
 }
 
-/** Folha A4 da confirmação. */
+/** Folha A4 da confirmação: curta e financeira (o cliente já leu a proposta). */
 export function renderConfirmacao(p: PropostaConf, c = confirmacaoDe(p)) {
   const k = calculo(p, c);
   const emitida = c.emitidaEm ? new Date(c.emitidaEm) : new Date();
   const aceiteEm = p.aceite ? new Date(p.aceite.em) : null;
   const nomes = primeirosNomes(p.aceite?.nome || p.cliente.nome);
-
-  const lado = h('aside', { class: 'cf-side', 'aria-hidden': 'true' }, logo(false, '#fff'), h('span', { class: 'cf-side__url' }, 'astravox.com.br'));
+  const dado = (rotulo: string, valor: string) => h('div', {}, h('dt', {}, rotulo), h('dd', {}, valor));
 
   const topo = h('header', { class: 'cf-head' },
     h('div', { class: 'cf-brand' }, logo(true, '#0b0b10')),
-    h('dl', { class: 'cf-meta' },
-      h('div', {}, h('dt', {}, 'Documento'), h('dd', {}, codigo(p.id))),
-      h('div', {}, h('dt', {}, 'Emitido em'), h('dd', {}, emitida.toLocaleDateString('pt-BR'))),
-    ),
+    h('div', { class: 'cf-doc' }, h('span', { class: 'cf-kicker' }, 'Confirmação de proposta'), h('span', {}, `${codigo(p.id)} · ${emitida.toLocaleDateString('pt-BR')}`)),
   );
 
-  const titulo = h('div', { class: 'cf-title' },
-    h('span', { class: 'cf-kicker' }, 'Confirmação de proposta'),
-    h('h1', {}, p.titulo || 'Proposta comercial'),
+  const ola = h('section', { class: 'cf-ola' },
+    h('h1', {}, nomes ? `Olá, ${nomes}!` : 'Olá!'),
+    ...texto(c.mensagem),
   );
 
-  const ola = h('section', { class: 'cf-ola' }, h('h2', {}, nomes ? `Olá, ${nomes}!` : 'Olá!'), ...texto(c.mensagem));
-
-  const partes = h('div', { class: 'cf-grid' },
-    h('div', { class: 'cf-box' }, h('span', { class: 'cf-label' }, 'Cliente'),
-      h('strong', {}, p.cliente.nome || '—'),
-      p.cliente.empresa ? h('span', {}, p.cliente.empresa) : null),
-    h('div', { class: 'cf-box' }, h('span', { class: 'cf-label' }, 'Aceite'),
-      h('strong', {}, p.aceite ? p.aceite.nome : 'Aguardando aceite'),
-      aceiteEm ? h('span', {}, `${aceiteEm.toLocaleDateString('pt-BR')} às ${aceiteEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, pelo link da proposta`) : null),
+  const dados = h('dl', { class: 'cf-dados' },
+    dado('Cliente', [p.cliente.nome, p.cliente.empresa].filter(Boolean).join(' · ') || '—'),
+    dado('Proposta', p.titulo || 'Proposta comercial'),
+    aceiteEm ? dado('Aceita em', `${aceiteEm.toLocaleDateString('pt-BR')} por ${p.aceite!.nome}`) : null,
+    c.inicio ? dado('Início previsto', dataBR(c.inicio)) : null,
   );
 
-  const tfoot: Node[] = [];
-  if (k.desconto) {
-    tfoot.push(h('tr', { class: 'cf-sub' }, h('td', {}, 'Subtotal'), h('td', {}), h('td', {}, brl(k.bruto))));
-    tfoot.push(h('tr', { class: 'cf-sub' }, h('td', {}, `Desconto (${String(c.desconto).replace('.', ',')}%)`), h('td', {}), h('td', {}, `− ${brl(k.desconto)}`)));
-  }
-  if (k.total) tfoot.push(h('tr', {}, h('td', {}, 'Total'), h('td', {}, k.prazo ? `${diasTxt(k.prazo)} úteis` : ''), h('td', {}, h('span', { class: 'cf-total' }, brl(k.total)))));
-
-  const tabela = h('table', { class: 'cf-table' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'O que vamos entregar'), h('th', {}, 'Prazo'), h('th', {}, 'Valor'))),
-    h('tbody', {}, k.itens.map((e) => {
-      const tags = e.inclui.filter((t) => t.trim()).slice(0, 5);
-      return h('tr', {},
-        h('td', {}, h('strong', {}, e.nome || 'Entrega'), tags.length ? h('span', { class: 'cf-inclui' }, tags.join(' · ')) : null),
-        h('td', {}, e.dias ? `${diasTxt(e.dias)} úteis` : '—'),
-        h('td', {}, e.valor ? brl(e.valor) : '—'),
-      );
-    })),
-    tfoot.length ? h('tfoot', {}, tfoot) : null,
+  const linhas: Node[] = k.itens.map((e) => h('tr', {}, h('td', {}, e.nome || 'Serviço'), h('td', {}, e.valor ? brl(e.valor) : '—')));
+  if (k.desconto) linhas.push(h('tr', { class: 'cf-sub' }, h('td', {}, `Desconto (${String(c.desconto).replace('.', ',')}%)`), h('td', {}, `− ${brl(k.desconto)}`)));
+  const servicos = h('section', {},
+    h('h2', { class: 'cf-label' }, 'Serviços contratados'),
+    h('table', { class: 'cf-table' }, h('tbody', {}, linhas),
+      k.total ? h('tfoot', {}, h('tr', {}, h('td', {}, 'Total'), h('td', {}, h('span', { class: 'cf-total' }, brl(k.total))))) : null),
   );
 
-  const condicoes = h('div', { class: 'cf-grid' },
-    h('div', { class: 'cf-box cf-box--pag' }, h('span', { class: 'cf-label' }, 'Forma de pagamento'),
-      h('strong', {}, k.principal),
-      k.meios ? h('span', {}, `Via ${k.meios}`) : null,
-      c.detalhe.trim() ? h('div', { class: 'cf-txt' }, ...texto(c.detalhe)) : null),
-    h('div', { class: 'cf-box' }, h('span', { class: 'cf-label' }, 'Início previsto'),
-      h('strong', {}, c.inicio ? dataBR(c.inicio) : 'A combinar'),
-      k.prazo ? h('span', {}, `Prazo estimado: ${diasTxt(k.prazo)} úteis a partir do início.`) : null),
+  const pagamento = h('section', { class: 'cf-pag' },
+    h('h2', { class: 'cf-label' }, 'Forma de pagamento'),
+    h('strong', {}, k.principal),
+    k.meios ? h('span', {}, `Via ${k.meios}`) : null,
+    c.detalhe.trim() ? h('div', { class: 'cf-txt' }, ...texto(c.detalhe)) : null,
   );
 
-  const obs = c.observacoes.trim() ? h('section', { class: 'cf-obs' }, h('span', { class: 'cf-label' }, 'Observações'), h('div', { class: 'cf-txt' }, ...texto(c.observacoes))) : null;
+  const obs = c.observacoes.trim() ? h('section', { class: 'cf-obs' }, h('h2', { class: 'cf-label' }, 'Observações'), h('div', { class: 'cf-txt' }, ...texto(c.observacoes))) : null;
 
   const wa = p.responsavel.whatsapp.replace(/\D/g, '');
   const rodape = h('footer', { class: 'cf-foot' },
-    h('div', { class: 'cf-sign' },
-      h('strong', {}, p.responsavel.nome || 'Astravox'),
-      h('span', {}, ['Astravox', wa ? `WhatsApp ${fone(wa)}` : '', 'astravox.com.br'].filter(Boolean).join(' · ')),
-    ),
-    h('p', { class: 'cf-legal' }, `Este documento confirma o aceite da proposta ${codigo(p.id)}${aceiteEm ? `, registrado eletronicamente em ${aceiteEm.toLocaleDateString('pt-BR')}` : ''}, e resume o que foi combinado entre as partes.`),
+    h('strong', {}, p.responsavel.nome || 'Astravox'),
+    h('span', {}, ['astravox.com.br', wa ? `WhatsApp ${fone(wa)}` : ''].filter(Boolean).join(' · ')),
+    h('p', { class: 'cf-legal' }, `Confirmação do aceite da proposta ${codigo(p.id)}${aceiteEm ? `, registrado eletronicamente em ${aceiteEm.toLocaleDateString('pt-BR')}` : ''}.`),
   );
 
-  return h('article', { class: 'cf-page' }, lado, h('div', { class: 'cf-main' }, topo, titulo, ola, partes, tabela, condicoes, obs, rodape));
-}
-
-/**
- * Garante uma folha só: se o conteúdo passar da altura do A4, reduz o miolo
- * proporcionalmente. Chame depois de a folha estar na página (e após carregar as fontes).
- */
-export function caberNaFolha(folha: HTMLElement) {
-  const main = folha.querySelector<HTMLElement>('.cf-main');
-  if (!main) return;
-  main.style.transform = ''; main.style.width = ''; main.style.height = '';
-  main.style.height = 'auto';
-  const natural = main.scrollHeight, disponivel = folha.clientHeight;
-  main.style.height = '';
-  if (!disponivel || natural <= disponivel) return;
-  const k = Math.max(0.6, (disponivel * 0.985) / natural);
-  main.style.width = `${100 / k}%`;
-  main.style.height = `${100 / k}%`;
-  main.style.transform = `scale(${k})`;
+  return h('article', { class: 'cf-page' }, topo, ola, dados, servicos, pagamento, obs, rodape);
 }

@@ -111,7 +111,7 @@ import '../../styles/confirmacao.css';
 </style>
 
 <script>
-  import { renderConfirmacao, caberNaFolha, confirmacaoDe, calculo, codigo, MEIOS, type Confirmacao, type PropostaConf } from '../../scripts/proposta/confirmacao';
+  import { renderConfirmacao, confirmacaoDe, calculo, codigo, MEIOS, type Confirmacao, type PropostaConf } from '../../scripts/proposta/confirmacao';
   import { brl, h, primeirosNomes, entregasValidas, diasTxt } from '../../scripts/proposta/render';
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -159,7 +159,6 @@ import '../../styles/confirmacao.css';
   function ajustar() {
     const folha = stage.querySelector<HTMLElement>('.cf-page');
     if (!folha) return;
-    caberNaFolha(folha);
     folha.style.transform = ''; folha.style.marginLeft = ''; stage.style.height = '';
     const k = Math.min(1, (stage.clientWidth - 32) / folha.offsetWidth);
     if (k < 1) {

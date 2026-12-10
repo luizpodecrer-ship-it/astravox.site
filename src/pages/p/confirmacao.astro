@@ -24,7 +24,7 @@ import '../../styles/confirmacao.css';
 </style>
 
 <script>
-  import { renderConfirmacao, caberNaFolha, codigo } from '../../scripts/proposta/confirmacao';
+  import { renderConfirmacao, codigo } from '../../scripts/proposta/confirmacao';
 
   const id = location.pathname.split('/').filter(Boolean)[1] ?? '';
   const stage = document.getElementById('cc')!;
@@ -32,7 +32,6 @@ import '../../styles/confirmacao.css';
   function ajustar() {
     const folha = stage.querySelector<HTMLElement>('.cf-page');
     if (!folha) return;
-    caberNaFolha(folha);
     folha.style.transform = ''; folha.style.marginLeft = ''; stage.style.height = '';
     const k = Math.min(1, (stage.clientWidth - 24) / folha.offsetWidth);
     if (k < 1) { folha.style.transform = `scale(${k})`; folha.style.marginLeft = '0'; stage.style.height = `${folha.offsetHeight * k + 74}px`; }
