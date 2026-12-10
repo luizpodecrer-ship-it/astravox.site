@@ -16,6 +16,8 @@ export type Confirmacao = {
   parcelas: number;
   /** Entrada em % do total (0 = sem entrada). */
   entrada: number;
+  /** Entrada em R$, digitada à mão (0 = usa a porcentagem). */
+  entradaValor: number;
   /** Desconto em % sobre o total (0 = sem desconto). */
   desconto: number;
   /** Detalhe livre do pagamento (ex.: "restante na entrega"). */
@@ -36,6 +38,7 @@ export function sanitizeConfirmacao(c: any, antes?: Confirmacao | null): Confirm
     meios: list(c?.meios, (x) => str(x, 20), 5).filter((m) => (MEIOS as readonly string[]).includes(m)),
     parcelas: Math.round(n(c?.parcelas ?? 1, 1, 24)),
     entrada: n(c?.entrada, 0, 100),
+    entradaValor: n(c?.entradaValor, 0, 100_000_000),
     desconto: n(c?.desconto, 0, 100),
     detalhe: str(c?.detalhe ?? c?.pagamento, 600),
     inicio: /^\d{4}-\d{2}-\d{2}$/.test(c?.inicio) ? c.inicio : '',

@@ -148,9 +148,9 @@ try {
   check('confirmação não emitida não abre para o cliente', r.status === 404);
   r = await call('PUT', `/api/admin/propostas/${id}/confirmacao`, { cookie: false, body: { parcelas: 3 } });
   check('salvar confirmação exige login', r.status === 401);
-  r = await call('PUT', `/api/admin/propostas/${id}/confirmacao`, { body: { itens: [0, '1', 99, 0], meios: ['pix', 'ted', 'cripto'], parcelas: '3', entrada: 150, desconto: '5', detalhe: 'Restante na entrega', inicio: '2026-12-15', mensagem: 'Obrigado', observacoes: '', emitidaEm: '2000-01-01', extra: 1 } });
+  r = await call('PUT', `/api/admin/propostas/${id}/confirmacao`, { body: { itens: [0, '1', 99, 0], meios: ['pix', 'ted', 'cripto'], parcelas: '3', entrada: 150, entradaValor: '4.650,50', desconto: '5', detalhe: 'Restante na entrega', inicio: '2026-12-15', mensagem: 'Obrigado', observacoes: '', emitidaEm: '2000-01-01', extra: 1 } });
   const c1 = r.data.confirmacao;
-  check('salva a confirmação limpa', r.status === 200 && JSON.stringify(c1.itens) === '[0,1]' && JSON.stringify(c1.meios) === '["pix","ted"]' && c1.parcelas === 3 && c1.entrada === 100 && c1.desconto === 5 && !('extra' in c1) && c1.emitidaEm > '2026' && r.data.aceite?.nome === 'Maria Souza');
+  check('salva a confirmação limpa', r.status === 200 && JSON.stringify(c1.itens) === '[0,1]' && JSON.stringify(c1.meios) === '["pix","ted"]' && c1.parcelas === 3 && c1.entrada === 100 && c1.entradaValor === 4650.5 && c1.desconto === 5 && !('extra' in c1) && c1.emitidaEm > '2026' && r.data.aceite?.nome === 'Maria Souza');
   r = await call('PUT', `/api/admin/propostas/${id}/confirmacao`, { body: { ...c1, parcelas: 4 } });
   check('emissão mantém a data da primeira vez', r.data.confirmacao.parcelas === 4 && r.data.confirmacao.emitidaEm === c1.emitidaEm);
   r = await call('PUT', `/api/admin/propostas/${id}`, { body: { ...p, confirmacao: null, titulo: 'Site novo 2' } });

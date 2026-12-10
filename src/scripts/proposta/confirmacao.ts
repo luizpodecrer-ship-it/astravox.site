@@ -9,6 +9,7 @@ export type Confirmacao = {
   meios: string[];
   parcelas: number;
   entrada: number;
+  entradaValor: number;
   desconto: number;
   detalhe: string;
   inicio: string;
@@ -43,6 +44,7 @@ export function confirmacaoDe(p: PropostaConf): Confirmacao {
     meios: c.meios ?? ['pix'],
     parcelas: c.parcelas || 1,
     entrada: c.entrada ?? 0,
+    entradaValor: c.entradaValor ?? 0,
     desconto: c.desconto ?? 0,
     // Sem confirmação salva, começa com a condição escrita na proposta.
     detalhe: c.detalhe ?? c.pagamento ?? (p.confirmacao ? '' : p.pagamento),
@@ -69,7 +71,7 @@ export function calculo(p: PropostaConf, c = confirmacaoDe(p)) {
   const desconto = cent(bruto * (c.desconto || 0) / 100);
   const total = cent(bruto - desconto);
   const prazo = itens.reduce((s, e) => s + (e.dias || 0), 0);
-  const entrada = cent(total * (c.entrada || 0) / 100);
+  const entrada = c.entradaValor > 0 ? cent(Math.min(c.entradaValor, total)) : cent(total * (c.entrada || 0) / 100);
   const resto = cent(total - entrada);
   const n = Math.max(1, c.parcelas || 1);
   const parcela = (v: number) => (n === 1 ? brl(v) : `${n}x de ${brl(cent(v / n))}`);

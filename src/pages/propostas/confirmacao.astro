@@ -25,11 +25,12 @@ import '../../styles/confirmacao.css';
 
       <section>
         <h2>Como vai ser pago</h2>
-        <div class="ce-field"><span class="ce-label">Parcelas</span>
+        <div class="ce-field"><span class="ce-label">Parcelas <small>do restante, se houver entrada</small></span>
           <div class="ce-chips" id="ce-parcelas"></div>
         </div>
         <div class="ce-field"><span class="ce-label">Entrada</span>
           <div class="ce-chips" id="ce-entrada"></div>
+          <label class="ce-money"><span>ou valor da entrada</span><b>R$</b><input id="ce-entrada-valor" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor da entrada em reais" /></label>
         </div>
         <div class="ce-field"><span class="ce-label">Meio de pagamento <small>pode marcar mais de um</small></span>
           <div class="ce-chips" id="ce-meios"></div>
@@ -85,6 +86,10 @@ import '../../styles/confirmacao.css';
   .ce-chips input[type='number'] { width: 46px; border: 0; font: inherit; font-size: 13px; padding: 0; background: transparent; color: inherit; text-align: right; outline: none; }
   .ce-chips label:focus-within { border-color: #0b0b10; }
   .ce-chips label.is-on { background: #0b0b10; border-color: #0b0b10; color: #D1FF2B; }
+  .ce-money { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6b6b78; }
+  .ce-money b { font-weight: 500; color: #0b0b10; margin-left: auto; }
+  .ce-money input { width: 130px; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #dcdce4; border-radius: 10px; text-align: right; color: #0b0b10; }
+  .ce-money.is-on input { border-color: #0b0b10; box-shadow: 0 0 0 2px #D1FF2B; }
   .ce-itens { display: grid; gap: 6px; }
   .ce-itens label { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #e4e4ea; border-radius: 10px; font-size: 14px; cursor: pointer; }
   .ce-itens input { width: 18px; height: 18px; flex: none; accent-color: #0b0b10; }
@@ -172,11 +177,11 @@ import '../../styles/confirmacao.css';
   function mudou() { dirty = true; desenhar(); setEstado(); }
 
   /* ---------- Opções de um clique (com campo "outro") ---------- */
-  function chips(alvo: string, opcoes: [string, number][], get: () => number, set: (n: number) => void, sufixo: string, max: number) {
+  function chips(alvo: string, opcoes: [string, number][], get: () => number | null, set: (n: number) => void, sufixo: string, max: number) {
     const box = $(alvo);
     const draw = () => {
       const v = get();
-      const fixo = opcoes.some(([, n]) => n === v);
+      const fixo = v === null || opcoes.some(([, n]) => n === v);
       const outro = h('input', { type: 'number', min: '0', max: String(max), step: '1', 'aria-label': 'Outro valor', placeholder: 'outro' }) as HTMLInputElement;
       if (!fixo) outro.value = String(v);
       const caixa = h('label', { class: fixo ? '' : 'is-on' }, outro, sufixo);
@@ -185,7 +190,7 @@ import '../../styles/confirmacao.css';
         if (outro.value === '' || !Number.isFinite(n) || n < 0 || n > max) return;
         set(n); mudou();
         box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(opcoes.find(([t]) => t === b.textContent)?.[1] === get())));
-        caixa.classList.toggle('is-on', !opcoes.some(([, x]) => x === get()));
+        caixa.classList.toggle('is-on', get() !== null && !opcoes.some(([, x]) => x === get()));
       });
       box.replaceChildren(
         ...opcoes.map(([t, n]) => {
@@ -225,7 +230,25 @@ import '../../styles/confirmacao.css';
   function preencher() {
     itens();
     chips('ce-parcelas', [['À vista', 1], ['2x', 2], ['3x', 3], ['4x', 4], ['5x', 5], ['6x', 6], ['10x', 10], ['12x', 12]], () => c.parcelas, (n) => { c.parcelas = Math.max(1, Math.round(n)); }, 'x', 24);
-    chips('ce-entrada', [['Sem entrada', 0], ['30%', 30], ['40%', 40], ['50%', 50]], () => c.entrada, (n) => { c.entrada = n; }, '%', 100);
+    // Entrada: por porcentagem (botões) ou valor em R$ digitado; um apaga o outro.
+    const valorEntrada = $<HTMLInputElement>('ce-entrada-valor');
+    const caixaValor = valorEntrada.parentElement!;
+    const lerReais = (t: string) => { const n = parseFloat(t.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+    const desenharEntrada = () => chips('ce-entrada', [['Sem entrada', 0], ['30%', 30], ['40%', 40], ['50%', 50]], () => (c.entradaValor > 0 ? null : c.entrada), (n) => {
+      c.entrada = n; c.entradaValor = 0; valorEntrada.value = ''; caixaValor.classList.remove('is-on');
+    }, '%', 100);
+    desenharEntrada();
+    valorEntrada.value = c.entradaValor > 0 ? c.entradaValor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '';
+    caixaValor.classList.toggle('is-on', c.entradaValor > 0);
+    valorEntrada.oninput = () => {
+      const v = lerReais(valorEntrada.value);
+      c.entradaValor = v;
+      if (v > 0) c.entrada = 0;
+      caixaValor.classList.toggle('is-on', v > 0);
+      desenharEntrada();
+      mudou();
+    };
+    valorEntrada.onblur = () => { if (c.entradaValor > 0) valorEntrada.value = c.entradaValor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }); };
     chips('ce-desconto', [['Sem desconto', 0], ['5%', 5], ['10%', 10]], () => c.desconto, (n) => { c.desconto = n; }, '%', 100);
     meios();
     form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-k]').forEach((el) => {
