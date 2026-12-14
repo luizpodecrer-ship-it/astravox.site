@@ -34,6 +34,11 @@ export const SEGMENTOS = [
 // o primeiro aparece em destaque (cartão largo) em /projetos/ e abre a lista da página inicial.
 export const PROJETOS: Projeto[] = [
   {
+    segs: ['sites'], titulo: 'Dra. Luisa Forte Stuchi', cliente: 'Psiquiatra · Cuiabá/MT',
+    texto: 'Site da psiquiatra com consultas presenciais em Cuiabá e online: trajetória, tratamentos organizados por tema, como funcionam as consultas, dúvidas frequentes e agendamento pelo WhatsApp.',
+    entregas: ['Site institucional', 'Agendamento pelo WhatsApp', 'SEO'], url: 'https://luisafortestuchi.com.br', imagem: '/projetos/luisa-forte-stuchi.webp',
+  },
+  {
     segs: ['sites'], titulo: 'Gato Mia Pizza Bar', cliente: 'Gato Mia Pizzaria · Cuiabá/MT',
     texto: 'Novo site da pizzaria eleita três vezes a melhor pizza de Cuiabá pela Veja Comer & Beber: as duas unidades, Espaço Kids, eventos, cardápio, delivery e reserva de mesa.',
     entregas: ['Site institucional', 'Cardápio e delivery', 'Reserva de mesa'], url: 'https://www.gatomiapizzaria.com.br', imagem: '/projetos/gato-mia-pizzaria.webp',
